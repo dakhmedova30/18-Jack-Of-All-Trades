@@ -403,6 +403,23 @@ export function ExpensesPage() {
             }}
           />
         </div>
+        {activeFilterCount > 0 && (
+          <button
+            type="button"
+            className="link-button filter-reset"
+            onClick={() => {
+              setCategory(undefined);
+              setSubcategory(undefined);
+              setManufacturer(undefined);
+              setType(undefined);
+              setFrom('');
+              setTo('');
+              setPage(1);
+            }}
+          >
+            Reset
+          </button>
+        )}
       </div>
     </>
   );

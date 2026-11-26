@@ -1081,6 +1081,13 @@ select {
   gap: 0.75rem;
 }
 
+.inventory-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
 .filter-field {
   display: flex;
   flex-direction: column;
@@ -1176,7 +1183,8 @@ select {
   margin: 0.25rem 0.5rem;
 }
 
-.sales-filters__clear {
+.sales-filters__clear,
+.filter-reset {
   font-size: 0.85rem;
   padding-bottom: 0.5rem;
 }

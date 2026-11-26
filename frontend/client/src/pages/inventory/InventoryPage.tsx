@@ -234,13 +234,27 @@ export function InventoryPage() {
 
       <Toolbar
         filters={
-          <TagFilter
-            value={tagFilter}
-            onChange={(tags) => {
-              setTagFilter(tags);
-              setPage(1);
-            }}
-          />
+          <div className="inventory-filters">
+            <TagFilter
+              value={tagFilter}
+              onChange={(tags) => {
+                setTagFilter(tags);
+                setPage(1);
+              }}
+            />
+            {tagFilter.length > 0 && (
+              <button
+                type="button"
+                className="link-button filter-reset"
+                onClick={() => {
+                  setTagFilter([]);
+                  setPage(1);
+                }}
+              >
+                Reset
+              </button>
+            )}
+          </div>
         }
         activeFilterCount={tagFilter.length}
         selectedCount={selected.size}

@@ -77,10 +77,12 @@ describe('InventoryPage', () => {
       totalPages: 1,
     });
     await user.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tags All tags' }));
     await user.click(await screen.findByRole('checkbox', { name: /^stickers/ }));
     await user.click(screen.getByRole('checkbox', { name: /^prints/ }));
 
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument();
     await waitFor(() =>
       expect(itemApi.listItems).toHaveBeenLastCalledWith(
         expect.objectContaining({ page: 1, tags: ['stickers', 'prints'] }),
@@ -89,6 +91,15 @@ describe('InventoryPage', () => {
     expect(screen.getByRole('button', { name: 'Tags 2 tags' })).toBeInTheDocument();
     expect(await screen.findByText('No items with those tags.')).toBeInTheDocument();
     expect(screen.queryByText('Add a new item into the table')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tags All tags' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(itemApi.listItems).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, tags: [] }),
+      ),
+    );
   });
 
   it('shows an error when saving a new item fails', async () => {
