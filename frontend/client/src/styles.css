@@ -274,6 +274,14 @@ select {
   color: var(--color-muted);
 }
 
+@layer base {
+  select,
+  select option {
+    background-color: var(--color-bg-solid);
+    color: var(--color-text);
+  }
+}
+
 /* ==========================================================================
    4. App shell
    ========================================================================== */
