@@ -101,6 +101,7 @@ export function SalesPage() {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
 
   const sales = data?.data ?? [];
+  const salesTotalCents = sales.reduce((total, sale) => total + sale.totalCents, 0);
   const allOnPageSelected = sales.length > 0 && sales.every((sale) => selectedIds.has(sale.id));
 
   function toggleSelected(id: number) {
@@ -296,6 +297,18 @@ export function SalesPage() {
               </tr>
             ))}
           </tbody>
+          {sales.length > 0 && (
+            <tfoot>
+              <tr>
+                <td />
+                <td colSpan={3}>
+                  Totals (this page) · {sales.length} {sales.length === 1 ? 'sale' : 'sales'}
+                </td>
+                <td className="numeric">{formatCents(salesTotalCents, currency)}</td>
+                <td colSpan={2} />
+              </tr>
+            </tfoot>
+          )}
         </table>
 
         {!data && loading && <p className="empty-state">Loading…</p>}

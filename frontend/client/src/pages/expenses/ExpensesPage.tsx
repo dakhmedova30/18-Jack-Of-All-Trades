@@ -166,6 +166,7 @@ export function ExpensesPage() {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
 
   const expenses = data?.data ?? [];
+  const expensesTotalCents = expenses.reduce((total, expense) => total + expense.totalCents, 0);
   const allOnPageSelected =
     expenses.length > 0 && expenses.every((expense) => selectedIds.has(expense.id));
 
@@ -586,6 +587,19 @@ export function ExpensesPage() {
                 </tr>
               ))}
             </tbody>
+            {expenses.length > 0 && (
+              <tfoot>
+                <tr>
+                  <td />
+                  <td colSpan={3}>
+                    Totals (this page) · {expenses.length}{' '}
+                    {expenses.length === 1 ? 'expense' : 'expenses'}
+                  </td>
+                  <td className="numeric">{formatCents(expensesTotalCents, currency)}</td>
+                  <td colSpan={2} />
+                </tr>
+              </tfoot>
+            )}
           </table>
 
           {!data && loading && <p className="empty-state">Loading…</p>}

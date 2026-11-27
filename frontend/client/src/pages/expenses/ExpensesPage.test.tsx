@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authApi from '../../api/auth';
 import * as expenseApi from '../../api/expenses';
 import { PageProviders } from '../../test/providers';
+import type { Expense } from '../../types';
 import { ExpensesPage } from './ExpensesPage';
 
 vi.mock('../../api/auth', () => ({
@@ -70,5 +71,33 @@ describe('ExpensesPage filters', () => {
         }),
       ),
     );
+  });
+
+  it('shows the current page expense count and total', async () => {
+    const makeExpense = (id: number, totalCents: number): Expense => ({
+      id,
+      incurredAt: '2026-11-11T00:00:00.000Z',
+      description: `Expense ${id}`,
+      tags: [],
+      totalCents,
+      currency: 'CAD',
+      originalAmount: totalCents / 100,
+      originalCurrency: 'CAD',
+      items: [],
+      createdAt: '2026-11-11T00:00:00.000Z',
+      updatedAt: '2026-11-11T00:00:00.000Z',
+    });
+    vi.mocked(expenseApi.listExpenses).mockResolvedValueOnce({
+      data: [makeExpense(1, 500), makeExpense(2, 900)],
+      page: 1,
+      pageSize: 15,
+      total: 2,
+      totalPages: 1,
+    });
+    render(<ExpensesPage />, { wrapper: PageProviders });
+
+    expect(await screen.findByRole('row', { name: 'Edit expense 1' })).toBeInTheDocument();
+    expect(screen.getByText('Totals (this page) · 2 expenses')).toBeInTheDocument();
+    expect(screen.getByText('14.00 CAD')).toBeInTheDocument();
   });
 });
