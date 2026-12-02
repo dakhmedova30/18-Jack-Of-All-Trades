@@ -151,7 +151,7 @@ public class ExpenseQueries {
                         .thenComparing(ExpenseMonthBreakdown.TopRestockItem::name))
                 .limit(topLimit)
                 .toList();
-        return new ExpenseMonthBreakdown(from, to, restock, running, restock + running,
+        return new ExpenseMonthBreakdown(from, to, previousFrom, restock, running, restock + running,
                 periodTotal(businessId, previousFrom, from, targetCurrency),
                 largestExpense(params, targetCurrency), top);
     }

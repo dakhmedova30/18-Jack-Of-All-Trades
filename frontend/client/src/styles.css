@@ -1831,8 +1831,10 @@ select {
   margin: 0;
 }
 
-/* "Last 30 days", "Most recent": what period the card's preview covers. */
-.home-card__timeframe {
+/* "Last 30 days", "Most recent": what period the card's preview covers. The Analytics cards beside
+   the filters show their dates the same way ("Sep 1 – Nov 30, 2026"). */
+.home-card__timeframe,
+.summary-panel__timeframe {
   flex-shrink: 0;
   padding: 0.2rem 0.65rem;
   border: var(--border-default) var(--color-border);
@@ -2053,9 +2055,17 @@ select {
 
 .summary-panel__header {
   display: flex;
+  /* A long date range drops below the title rather than squeezing it. */
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.35rem 1rem;
+}
+
+/* Newer figures are loading (e.g. the dates just changed): the current ones stay, dimmed. */
+.summary-panel[aria-busy='true'] .summary-panel__body {
+  opacity: 0.55;
+  transition: opacity 150ms ease;
 }
 
 .summary-panel__context {
@@ -2535,7 +2545,7 @@ select {
   accent-color: var(--color-primary);
 }
 
-/* Sales and Expense Analytics: the filters down the left, this month's cards beside them, both
+/* Sales and Expense Analytics: the filters down the left, the cards they drive beside them, both
    ending on one line (whichever is shorter stretches to the other). */
 .analytics-subpage__top {
   display: grid;

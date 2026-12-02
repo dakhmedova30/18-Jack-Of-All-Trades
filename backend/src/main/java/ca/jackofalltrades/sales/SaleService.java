@@ -8,10 +8,10 @@ import ca.jackofalltrades.currency.CurrencyTotals;
 import ca.jackofalltrades.common.api.BadRequestException;
 import ca.jackofalltrades.common.api.NotFoundException;
 import ca.jackofalltrades.common.api.Paginated;
+import ca.jackofalltrades.common.api.UtcPeriod;
 import ca.jackofalltrades.common.security.CurrentBusiness;
 import ca.jackofalltrades.items.Item;
 import ca.jackofalltrades.items.ItemRepository;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -76,13 +76,14 @@ public class SaleService {
                 .orElseThrow(() -> new NotFoundException("Sale", id));
     }
 
-    /** "This month at a glance": the current UTC calendar month, as the demo and Analytics use. */
+    /**
+     * Sales Analytics' cards: the sale count, average and largest sale for {@code from} to
+     * {@code to} (both included, UTC days), or for this UTC calendar month when neither is given.
+     */
     @Transactional(readOnly = true)
-    public SalesMonthSummary monthSummary() {
-        LocalDate firstOfMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
-        Instant start = firstOfMonth.atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant end = firstOfMonth.plusMonths(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-        return queries.periodSummary(currentBusiness.id(), start, end, accountCurrency());
+    public SalesMonthSummary summary(LocalDate from, LocalDate to) {
+        UtcPeriod period = UtcPeriod.chosenOrMonth(LocalDate.now(ZoneOffset.UTC), from, to);
+        return queries.periodSummary(currentBusiness.id(), period.start(), period.end(), accountCurrency());
     }
 
     @Transactional

@@ -7,7 +7,8 @@ import * as analyticsApi from '../../api/analytics';
 import * as authApi from '../../api/auth';
 import * as expenseApi from '../../api/expenses';
 import { PageProviders } from '../../test/providers';
-import type { ExpenseTrends } from '../../types';
+import type { ExpenseMonthBreakdown, ExpenseTrends } from '../../types';
+import { addDays } from '../../utils/date';
 import { ExpenseAnalyticsPage } from './ExpenseAnalyticsPage';
 
 vi.mock('../../api/auth', () => ({ getCurrentBusiness: vi.fn() }));
@@ -92,21 +93,52 @@ async function findCard(title: string) {
   return within(heading.closest('section')!);
 }
 
+/**
+ * A card beside the filters. They wait for the filter's dates and then mount with their own
+ * request, so look only once that request is made (not at the placeholders before it).
+ */
+async function findPeriodCard(title: string) {
+  await waitFor(() => expect(expenseApi.getExpenseMonthBreakdown).toHaveBeenCalled());
+  return findCard(title);
+}
+
+/** The dates pill at the top right of a card beside the filters. */
+async function timeframeOf(title: string) {
+  await waitFor(() => expect(expenseApi.getExpenseMonthBreakdown).toHaveBeenCalled());
+  const heading = await screen.findByRole('heading', { name: title });
+  return heading.closest('section')!.querySelector('.summary-panel__timeframe');
+}
+
+/**
+ * Sep 1 to Nov 30, 2025: a finished period of 91 days, so the server compares it with the 91
+ * days before (Jun 2 to Aug 31). Today is Nov 25, 2026.
+ */
+const FINISHED: ExpenseMonthBreakdown = {
+  periodStart: '2025-09-01T00:00:00Z',
+  periodEnd: '2025-12-01T00:00:00Z',
+  previousPeriodStart: '2025-06-02T00:00:00Z',
+  restockCents: 0,
+  runningCents: 0,
+  totalCents: 0,
+  previousTotalCents: 0,
+  largestExpense: null,
+  topRestockItems: [],
+};
+
+/** Nov 1 to Nov 30, 2026, which today (Nov 25) is part of: compared with the 30 days before. */
+const UNDER_WAY: ExpenseMonthBreakdown = {
+  ...FINISHED,
+  periodStart: '2026-11-01T00:00:00Z',
+  periodEnd: '2026-12-01T00:00:00Z',
+  previousPeriodStart: '2026-10-02T00:00:00Z',
+};
+
 describe('ExpenseAnalyticsPage charts', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(authApi.getCurrentBusiness).mockResolvedValue(undefined);
     vi.mocked(analyticsApi.getExpenseTagsInUse).mockResolvedValue(['rent', 'stock', 'Untagged']);
-    vi.mocked(expenseApi.getExpenseMonthBreakdown).mockResolvedValue({
-      periodStart: '2026-11-01T00:00:00Z',
-      periodEnd: '2026-12-01T00:00:00Z',
-      restockCents: 0,
-      runningCents: 0,
-      totalCents: 0,
-      previousTotalCents: 0,
-      largestExpense: null,
-      topRestockItems: [],
-    });
+    vi.mocked(expenseApi.getExpenseMonthBreakdown).mockResolvedValue(FINISHED);
     vi.mocked(analyticsApi.getAnalyticsDateRange).mockResolvedValue({
       firstDate: '2025-08-01',
       lastDate: '2026-11-20',
@@ -114,83 +146,159 @@ describe('ExpenseAnalyticsPage charts', () => {
     });
   });
 
-  it("shows this month's spending, against last month, and its largest expense", async () => {
+  it("shows the period's spending against as many days before it, and its largest expense", async () => {
     vi.mocked(analyticsApi.getExpenseTrends).mockResolvedValue(TWO_MONTHS);
     vi.mocked(expenseApi.getExpenseMonthBreakdown).mockResolvedValue({
-      periodStart: '2026-11-01T00:00:00Z',
-      periodEnd: '2026-12-01T00:00:00Z',
+      ...FINISHED,
       restockCents: 13352,
       runningCents: 53408,
       totalCents: 66760,
       previousTotalCents: 50000,
       largestExpense: {
         id: 9,
-        incurredAt: '2026-11-03T12:00:00Z',
+        incurredAt: '2025-11-03T12:00:00Z',
         description: 'Market stall fee',
         totalCents: 40000,
       },
-      topRestockItems: [],
     });
     render(<ExpenseAnalyticsPage />, { wrapper: Providers });
 
-    const spent = await findCard('Spent');
+    const spent = await findPeriodCard('Spent');
     expect(await spent.findByText('667.60 CAD')).toBeInTheDocument();
-    expect(spent.getByText('Already 34% more than October')).toBeInTheDocument();
-    const largest = await findCard('Largest expense');
+    // A finished period: no "Already".
+    const detail = spent.getByText('34% more than the 91 days before');
+    expect(detail).toHaveAttribute('title', 'Compared with Jun 2 – Aug 31, 2025: 500.00 CAD');
+    // Each card names the dates its figures cover.
+    for (const title of [
+      'Spent',
+      'Largest expense',
+      'Where the money goes',
+      'Top restock spending',
+    ]) {
+      expect(await timeframeOf(title)).toHaveTextContent(/^Sep 1.*Nov 30, 2025$/);
+    }
+    const largest = await findPeriodCard('Largest expense');
     expect(largest.getByText('400.00 CAD')).toBeInTheDocument();
     expect(largest.getByText(/^Market stall fee · on /)).toBeInTheDocument();
-    const split = await findCard('Where the money goes');
+    const split = await findPeriodCard('Where the money goes');
     expect(split.getByText('133.52 CAD · 20%')).toBeInTheDocument();
   });
 
-  it('says what last month came to while this month is still under it', async () => {
+  it('says how much less a finished period spent than the days before it', async () => {
     vi.mocked(analyticsApi.getExpenseTrends).mockResolvedValue(TWO_MONTHS);
     vi.mocked(expenseApi.getExpenseMonthBreakdown).mockResolvedValue({
-      periodStart: '2026-11-01T00:00:00Z',
-      periodEnd: '2026-12-01T00:00:00Z',
-      restockCents: 0,
+      ...FINISHED,
       runningCents: 10000,
       totalCents: 10000,
       previousTotalCents: 50000,
-      largestExpense: null,
-      topRestockItems: [],
     });
     render(<ExpenseAnalyticsPage />, { wrapper: Providers });
 
-    const spent = await findCard('Spent');
-    expect(await spent.findByText('500.00 CAD in all of October')).toBeInTheDocument();
-    expect((await findCard('Largest expense')).getByText('—')).toBeInTheDocument();
+    const spent = await findPeriodCard('Spent');
+    expect(await spent.findByText('80% less than the 91 days before')).toBeInTheDocument();
+    expect((await findPeriodCard('Largest expense')).getByText('—')).toBeInTheDocument();
   });
 
-  it('says when last month had no expenses, or neither month has any', async () => {
+  it('while the period is under way, only calls going over what it is', async () => {
     vi.mocked(analyticsApi.getExpenseTrends).mockResolvedValue(TWO_MONTHS);
-    const empty = {
-      periodStart: '2026-11-01T00:00:00Z',
-      periodEnd: '2026-12-01T00:00:00Z',
-      restockCents: 0,
-      runningCents: 0,
-      totalCents: 0,
-      previousTotalCents: 0,
-      largestExpense: null,
-      topRestockItems: [],
-    };
     vi.mocked(expenseApi.getExpenseMonthBreakdown).mockResolvedValue({
-      ...empty,
+      ...UNDER_WAY,
+      runningCents: 10000,
+      totalCents: 10000,
+      previousTotalCents: 50000,
+    });
+    const { unmount } = render(<ExpenseAnalyticsPage />, { wrapper: Providers });
+    // Under so far isn't a saving yet, so it says what the days before came to.
+    expect(
+      await (await findPeriodCard('Spent')).findByText('500.00 CAD in the 30 days before'),
+    ).toBeInTheDocument();
+    unmount();
+
+    vi.mocked(expenseApi.getExpenseMonthBreakdown).mockResolvedValue({
+      ...UNDER_WAY,
+      runningCents: 66760,
+      totalCents: 66760,
+      previousTotalCents: 50000,
+    });
+    render(<ExpenseAnalyticsPage />, { wrapper: Providers });
+    expect(
+      await (await findPeriodCard('Spent')).findByText('Already 34% more than the 30 days before'),
+    ).toBeInTheDocument();
+  });
+
+  it('says when the days before had no expenses, or neither period has any', async () => {
+    vi.mocked(analyticsApi.getExpenseTrends).mockResolvedValue(TWO_MONTHS);
+    vi.mocked(expenseApi.getExpenseMonthBreakdown).mockResolvedValue({
+      ...FINISHED,
       runningCents: 10000,
       totalCents: 10000,
     });
     const { unmount } = render(<ExpenseAnalyticsPage />, { wrapper: Providers });
-    expect(await (await findCard('Spent')).findByText('None in October')).toBeInTheDocument();
+    expect(
+      await (await findPeriodCard('Spent')).findByText('None in the 91 days before'),
+    ).toBeInTheDocument();
     unmount();
 
-    vi.mocked(expenseApi.getExpenseMonthBreakdown).mockResolvedValue(empty);
+    vi.mocked(expenseApi.getExpenseMonthBreakdown).mockResolvedValue(FINISHED);
     render(<ExpenseAnalyticsPage />, { wrapper: Providers });
-    const spent = await findCard('Spent');
+    const spent = await findPeriodCard('Spent');
     expect(await spent.findByText('0.00 CAD')).toBeInTheDocument();
-    expect(spent.getByText('No expenses yet')).toBeInTheDocument();
+    expect(spent.getByText('No expenses in this period')).toBeInTheDocument();
     expect(
-      (await findCard('Where the money goes')).getByText('No expenses yet this month.'),
+      (await findPeriodCard('Where the money goes')).getByText('No expenses in this period.'),
     ).toBeInTheDocument();
+    expect(
+      (await findPeriodCard('Top restock spending')).getByText('No restocks in this period.'),
+    ).toBeInTheDocument();
+  });
+
+  it('compares a one-day period with the day before', async () => {
+    vi.mocked(analyticsApi.getExpenseTrends).mockResolvedValue(TWO_MONTHS);
+    vi.mocked(expenseApi.getExpenseMonthBreakdown).mockResolvedValue({
+      ...FINISHED,
+      periodStart: '2025-10-05T00:00:00Z',
+      periodEnd: '2025-10-06T00:00:00Z',
+      previousPeriodStart: '2025-10-04T00:00:00Z',
+      runningCents: 1000,
+      totalCents: 1000,
+      previousTotalCents: 500,
+    });
+    render(<ExpenseAnalyticsPage />, { wrapper: Providers });
+
+    expect(
+      await (await findPeriodCard('Spent')).findByText('100% more than the day before'),
+    ).toBeInTheDocument();
+    expect(await timeframeOf('Spent')).toHaveTextContent(/^Oct 5, 2025$/);
+  });
+
+  it("loads the cards for the filter's dates, and again when they change", async () => {
+    vi.mocked(analyticsApi.getExpenseTrends).mockResolvedValue(TWO_MONTHS);
+    // The server answers for whatever period it's asked about.
+    vi.mocked(expenseApi.getExpenseMonthBreakdown).mockImplementation(async (period) => ({
+      ...FINISHED,
+      periodStart: `${period!.from}T00:00:00Z`,
+      periodEnd: `${addDays(period!.to, 1)}T00:00:00Z`,
+      previousPeriodStart: `${addDays(period!.from, -7)}T00:00:00Z`,
+      runningCents: period!.from === DEFAULT_PERIOD.from ? 50000 : 12345,
+      totalCents: period!.from === DEFAULT_PERIOD.from ? 50000 : 12345,
+    }));
+    render(<ExpenseAnalyticsPage />, { wrapper: Providers });
+
+    const spent = await findPeriodCard('Spent');
+    expect(await spent.findByText('500.00 CAD')).toBeInTheDocument();
+    expect(expenseApi.getExpenseMonthBreakdown).toHaveBeenLastCalledWith(DEFAULT_PERIOD);
+    expect(await timeframeOf('Spent')).toHaveTextContent(/^Dec 1, 2025.*Nov 20, 2026$/);
+
+    const filters = await screen.findByRole('complementary', { name: 'Filters' });
+    fireEvent.change(within(filters).getByLabelText('Start date', { selector: 'input' }), {
+      target: { value: '2026-10-01' },
+    });
+    expect(await spent.findByText('123.45 CAD')).toBeInTheDocument();
+    expect(expenseApi.getExpenseMonthBreakdown).toHaveBeenLastCalledWith({
+      from: '2026-10-01',
+      to: '2026-11-20',
+    });
+    expect(await timeframeOf('Where the money goes')).toHaveTextContent(/^Oct 1.*Nov 20, 2026$/);
   });
 
   it('charts expenses by tag, profit, cost types and tags', async () => {

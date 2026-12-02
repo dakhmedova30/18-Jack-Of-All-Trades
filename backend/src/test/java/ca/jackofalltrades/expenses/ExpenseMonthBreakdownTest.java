@@ -62,6 +62,7 @@ class ExpenseMonthBreakdownTest extends PostgresTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.periodStart").value(MONTH_START.toInstant().toString()))
                 .andExpect(jsonPath("$.periodEnd").value(MONTH_START.plusMonths(1).toInstant().toString()))
+                .andExpect(jsonPath("$.previousPeriodStart").value(MONTH_START.minusMonths(1).toInstant().toString()))
                 .andExpect(jsonPath("$.restockCents").value(0))
                 .andExpect(jsonPath("$.runningCents").value(0))
                 .andExpect(jsonPath("$.totalCents").value(0))
@@ -91,6 +92,65 @@ class ExpenseMonthBreakdownTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.largestExpense.description").value("Market stall fee"))
                 .andExpect(jsonPath("$.largestExpense.incurredAt")
                         .value(MONTH_START.plusDays(2).toInstant().toString()));
+    }
+
+    @Test
+    void aChosenPeriodComparesWithTheSameNumberOfDaysBefore() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        // Sep 1 to Nov 30 is 91 days, so the period before it is Jun 2 to Aug 31.
+        OffsetDateTime jun2 = OffsetDateTime.parse("2025-06-02T00:00:00Z");
+        OffsetDateTime sep1 = OffsetDateTime.parse("2025-09-01T00:00:00Z");
+        OffsetDateTime dec1 = OffsetDateTime.parse("2025-12-01T00:00:00Z");
+        insertExpense(business, jun2, null, 1, 700);                     // the period before: first moment
+        insertExpense(business, sep1.minusSeconds(1), null, 1, 300);     // and last
+        insertExpense(business, jun2.minusSeconds(1), null, 1, 9999);    // Jun 1: before both
+        int clay = insertItem(business, "Clay");
+        insertExpense(business, sep1, clay, 4, 2000);                    // a restock on Sep 1
+        int largest = insertExpense(business, dec1.minusSeconds(1), null, 1, 2500);   // Nov 30
+        insertExpense(business, dec1, null, 1, 9999);                    // Dec 1: after
+
+        mockMvc.perform(get("/api/expenses/month-breakdown").param("from", "2025-09-01").param("to", "2025-11-30")
+                        .cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.periodStart").value(sep1.toInstant().toString()))
+                .andExpect(jsonPath("$.periodEnd").value(dec1.toInstant().toString()))
+                .andExpect(jsonPath("$.previousPeriodStart").value(jun2.toInstant().toString()))
+                .andExpect(jsonPath("$.restockCents").value(2000))
+                .andExpect(jsonPath("$.runningCents").value(2500))
+                .andExpect(jsonPath("$.totalCents").value(4500))
+                .andExpect(jsonPath("$.previousTotalCents").value(1000))
+                .andExpect(jsonPath("$.largestExpense.id").value(largest))
+                .andExpect(jsonPath("$.topRestockItems[*].name", contains("Clay")))
+                .andExpect(jsonPath("$.topRestockItems[0].units").value(4));
+    }
+
+    @Test
+    void aOneDayPeriodComparesWithTheDayBefore() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        OffsetDateTime oct5 = OffsetDateTime.parse("2025-10-05T00:00:00Z");
+        insertExpense(business, oct5.minusHours(1), null, 1, 400);       // Oct 4
+        insertExpense(business, oct5.plusHours(12), null, 1, 600);       // Oct 5
+
+        mockMvc.perform(get("/api/expenses/month-breakdown").param("from", "2025-10-05").param("to", "2025-10-05")
+                        .cookie(cookie))
+                .andExpect(jsonPath("$.previousPeriodStart").value(oct5.minusDays(1).toInstant().toString()))
+                .andExpect(jsonPath("$.totalCents").value(600))
+                .andExpect(jsonPath("$.previousTotalCents").value(400));
+    }
+
+    @Test
+    void aPeriodNeedsBothEndsTheRightWayRound() throws Exception {
+        Cookie cookie = registerAndLogin();
+
+        mockMvc.perform(get("/api/expenses/month-breakdown").param("to", "2025-09-01").cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("Give both 'from' and 'to', or neither"));
+        mockMvc.perform(get("/api/expenses/month-breakdown").param("from", "2025-11-30").param("to", "2025-09-01")
+                        .cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("'from' must be on or before 'to'"));
     }
 
     @Test

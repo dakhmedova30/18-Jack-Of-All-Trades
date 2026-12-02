@@ -1,4 +1,5 @@
 import type {
+  DateRange,
   InventoryInsights,
   Item,
   ItemInput,
@@ -42,10 +43,18 @@ export function getLowStock(limit?: number): Promise<LowStock> {
   return apiRequest(`/items/low-stock${limit !== undefined ? `?limit=${limit}` : ''}`);
 }
 
-/** Stock value, this month's top 3 sellers and in-stock items with no sales this month. */
-/** @param days The last this many days up to now; leave out for this calendar month. */
-export function getInventoryInsights(days?: number): Promise<InventoryInsights> {
-  return apiRequest(`/items/insights${days !== undefined ? `?days=${days}` : ''}`);
+/**
+ * Stock value, plus the top 3 sellers and in-stock items with no sales over a period.
+ * @param scope A number of days up to now, a period (both days included), or nothing for this
+ *   calendar month.
+ */
+export function getInventoryInsights(scope?: number | DateRange): Promise<InventoryInsights> {
+  if (scope === undefined) return apiRequest('/items/insights');
+  const query =
+    typeof scope === 'number'
+      ? new URLSearchParams({ days: String(scope) })
+      : new URLSearchParams({ from: scope.from, to: scope.to });
+  return apiRequest(`/items/insights?${query}`);
 }
 
 export function createItem(input: ItemInput): Promise<Item> {

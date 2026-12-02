@@ -58,10 +58,15 @@ public class SaleController {
         return saleService.list(filters, sort, order, page, pageSize);
     }
 
-    /** A literal path, so Spring matches it before {@code /{id}}; "month-summary" is never parsed as an id. */
+    /**
+     * A literal path, so Spring matches it before {@code /{id}}; "month-summary" is never parsed as an id.
+     * This UTC month, or {@code from} to {@code to} (ISO dates, both included) as Analytics chose.
+     */
     @GetMapping("/month-summary")
-    public SalesMonthSummary monthSummary() {
-        return saleService.monthSummary();
+    public SalesMonthSummary monthSummary(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return saleService.summary(from, to);
     }
 
     @GetMapping("/{id}")

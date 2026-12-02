@@ -3,13 +3,13 @@ package ca.jackofalltrades.expenses;
 import ca.jackofalltrades.common.api.BadRequestException;
 import ca.jackofalltrades.common.api.NotFoundException;
 import ca.jackofalltrades.common.api.Paginated;
+import ca.jackofalltrades.common.api.UtcPeriod;
 import ca.jackofalltrades.common.security.CurrentBusiness;
 import ca.jackofalltrades.auth.Business;
 import ca.jackofalltrades.auth.BusinessRepository;
 import ca.jackofalltrades.currency.CurrencyTotals;
 import ca.jackofalltrades.items.Item;
 import ca.jackofalltrades.items.ItemRepository;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -75,17 +75,15 @@ public class ExpenseService {
     }
 
     /**
-     * "Where the money goes": the current UTC calendar month, as the demo and Analytics use, with
-     * last month's total to compare.
+     * Expense Analytics' cards ("Spent", "Where the money goes"...) for {@code from} to {@code to}
+     * (both included, UTC days), compared with the same number of days before; or, when neither is
+     * given, this UTC calendar month compared with all of last month.
      */
     @Transactional(readOnly = true)
-    public ExpenseMonthBreakdown monthBreakdown() {
-        LocalDate firstOfMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
-        Instant previous = firstOfMonth.minusMonths(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant start = firstOfMonth.atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant end = firstOfMonth.plusMonths(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-        return queries.periodBreakdown(
-                currentBusiness.id(), previous, start, end, TOP_RESTOCK_ITEMS, accountCurrency());
+    public ExpenseMonthBreakdown breakdown(LocalDate from, LocalDate to) {
+        UtcPeriod period = UtcPeriod.chosenOrMonth(LocalDate.now(ZoneOffset.UTC), from, to);
+        return queries.periodBreakdown(currentBusiness.id(), period.previous().start(), period.start(),
+                period.end(), TOP_RESTOCK_ITEMS, accountCurrency());
     }
 
     @Transactional

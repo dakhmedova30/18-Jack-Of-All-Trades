@@ -8,7 +8,9 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
 import java.util.Map;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -51,10 +53,15 @@ public class ExpenseController {
         return expenseService.list(trimmed == null || trimmed.isEmpty() ? null : trimmed, sort, order, page, pageSize);
     }
 
-    /** A literal path, so Spring matches it before {@code /{id}}; "month-breakdown" is never parsed as an id. */
+    /**
+     * A literal path, so Spring matches it before {@code /{id}}; "month-breakdown" is never parsed as an id.
+     * This UTC month, or {@code from} to {@code to} (ISO dates, both included) as Analytics chose.
+     */
     @GetMapping("/month-breakdown")
-    public ExpenseMonthBreakdown monthBreakdown() {
-        return expenseService.monthBreakdown();
+    public ExpenseMonthBreakdown monthBreakdown(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return expenseService.breakdown(from, to);
     }
 
     @GetMapping("/{id}")

@@ -28,7 +28,7 @@ export const ANALYTICS_SECTIONS: AnalyticsSection[] = [
     to: '/analytics/sales',
     label: 'Sales',
     title: 'Sales Analytics',
-    description: 'This month and best sellers, plus trends, busiest days and channels over time.',
+    description: 'Sales and best sellers for any dates, plus trends, busiest days and channels.',
     icon: ReceiptIcon,
   },
   {
@@ -36,7 +36,7 @@ export const ANALYTICS_SECTIONS: AnalyticsSection[] = [
     to: '/analytics/expenses',
     label: 'Expenses',
     title: 'Expense Analytics',
-    description: "Where this month's money goes, plus profit and costs over time.",
+    description: 'Where the money goes for any dates, plus profit and costs over time.',
     icon: WalletIcon,
   },
 ];

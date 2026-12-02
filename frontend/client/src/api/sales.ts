@@ -1,4 +1,5 @@
 import type {
+  DateRange,
   Paginated,
   Sale,
   SaleInput,
@@ -42,9 +43,13 @@ export function listSales({
   return apiRequest(`/sales?${query}`);
 }
 
-/** This month's sale count, average sale and largest sale. */
-export function getSalesMonthSummary(): Promise<SalesMonthSummary> {
-  return apiRequest('/sales/month-summary');
+/**
+ * The sale count, average sale and largest sale for `period` (both days included), or for this
+ * calendar month without one.
+ */
+export function getSalesMonthSummary(period?: DateRange): Promise<SalesMonthSummary> {
+  const query = period ? `?${new URLSearchParams({ from: period.from, to: period.to })}` : '';
+  return apiRequest(`/sales/month-summary${query}`);
 }
 
 export function createSale(input: SaleInput): Promise<Sale> {

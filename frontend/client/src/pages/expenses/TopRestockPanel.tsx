@@ -1,5 +1,7 @@
-import type { ExpenseMonthBreakdown } from '../../types';
+import { DateRangeText } from '../../components/DateRangeText';
+import type { DateRange, ExpenseMonthBreakdown } from '../../types';
 import { useCurrency } from '../../hooks/useCurrency';
+import { daysCovered } from '../../utils/date';
 import { formatCents } from '../../utils/money';
 import { SummaryPanel } from '../../components/SummaryPanel';
 
@@ -8,20 +10,24 @@ export interface TopRestockPanelProps {
   error?: string;
   loading: boolean;
   reload: () => void;
+  /** The period asked for, shown until its figures arrive. */
+  period?: DateRange;
 }
 
 /**
- * The 5 items with the most restock spending this month. Shares the month
- * breakdown request with "Where the money goes", so the two always agree.
+ * The 5 items with the most restock spending in the period. Shares the breakdown request with
+ * "Where the money goes", so the two always agree.
  */
-export function TopRestockPanel({ data, error, loading, reload }: TopRestockPanelProps) {
+export function TopRestockPanel({ data, error, loading, reload, period }: TopRestockPanelProps) {
   const currency = useCurrency();
-  const month = data
-    ? new Date(data.periodStart).toLocaleDateString('en-CA', { month: 'long', timeZone: 'UTC' })
-    : '';
+  const covered = data ? daysCovered(data.periodStart, data.periodEnd) : period;
 
   return (
-    <SummaryPanel title="Top restock spending" context={data && month}>
+    <SummaryPanel
+      title="Top restock spending"
+      timeframe={covered && <DateRangeText {...covered} />}
+      busy={loading && Boolean(data)}
+    >
       {error ? (
         <div className="banner banner--error" role="alert">
           Couldn't load restock spending: {error}{' '}
@@ -32,7 +38,7 @@ export function TopRestockPanel({ data, error, loading, reload }: TopRestockPane
       ) : !data ? (
         <p className="empty-state">{loading ? 'Loading…' : 'No data.'}</p>
       ) : data.topRestockItems.length === 0 ? (
-        <p className="empty-state">No restocks yet this month.</p>
+        <p className="empty-state">No restocks in this period.</p>
       ) : (
         <ol className="summary-panel__list best-sellers">
           {data.topRestockItems.map((item, index) => (

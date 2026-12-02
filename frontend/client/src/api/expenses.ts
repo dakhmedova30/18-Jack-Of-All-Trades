@@ -1,4 +1,5 @@
 import type {
+  DateRange,
   Expense,
   ExpenseInput,
   ExpenseMonthBreakdown,
@@ -31,9 +32,13 @@ export function listExpenses({
   return apiRequest(`/expenses?${query}`);
 }
 
-/** This month's spending split into restocks vs running costs. */
-export function getExpenseMonthBreakdown(): Promise<ExpenseMonthBreakdown> {
-  return apiRequest('/expenses/month-breakdown');
+/**
+ * The spending in `period` (both days included), split into restocks vs running costs and
+ * compared with as many days just before; without one, this calendar month against last month.
+ */
+export function getExpenseMonthBreakdown(period?: DateRange): Promise<ExpenseMonthBreakdown> {
+  const query = period ? `?${new URLSearchParams({ from: period.from, to: period.to })}` : '';
+  return apiRequest(`/expenses/month-breakdown${query}`);
 }
 
 export function createExpense(input: ExpenseInput): Promise<Expense> {
