@@ -1150,6 +1150,35 @@ select {
   font-weight: 700;
 }
 
+/* The label, with the dates the value covers at the top right (Analytics' totals). */
+.stat-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+
+/* The three totals are the same width, so they switch together: too narrow for the label and
+   its dates side by side, the dates go under the label on all three, not on just the longer ones. */
+.analytics-stats .stat-card {
+  container-type: inline-size;
+}
+
+@container (max-width: 20rem) {
+  .stat-card__header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* On the dark Net Profit card (or the red one for a loss), the dates take the card's text colour. */
+.stat-card--positive .stat-card__timeframe,
+.stat-card--negative .stat-card__timeframe {
+  color: inherit;
+  border-color: color-mix(in srgb, currentColor 50%, transparent);
+}
+
 .stat-card__detail {
   color: var(--color-muted);
   font-size: 0.8rem;
@@ -1831,10 +1860,11 @@ select {
   margin: 0;
 }
 
-/* "Last 30 days", "Most recent": what period the card's preview covers. The Analytics cards beside
-   the filters show their dates the same way ("Sep 1 – Nov 30, 2026"). */
+/* "Last 30 days", "Most recent": what period the card's preview covers. Analytics' totals and the
+   cards beside its filters show their dates the same way ("Sep 1 – Nov 30, 2026"). */
 .home-card__timeframe,
-.summary-panel__timeframe {
+.summary-panel__timeframe,
+.stat-card__timeframe {
   flex-shrink: 0;
   padding: 0.2rem 0.65rem;
   border: var(--border-default) var(--color-border);
@@ -2060,6 +2090,19 @@ select {
   align-items: baseline;
   justify-content: space-between;
   gap: 0.35rem 1rem;
+}
+
+/* Sales and Expense Analytics' cards are the same width, so they switch together: too narrow for
+   a title and its dates side by side, the dates go under the title on every card. */
+.analytics-subpage__top .summary-panel {
+  container-type: inline-size;
+}
+
+@container (max-width: 22rem) {
+  .summary-panel__header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 /* Newer figures are loading (e.g. the dates just changed): the current ones stay, dimmed. */
