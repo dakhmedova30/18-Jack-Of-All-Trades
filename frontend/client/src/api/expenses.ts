@@ -67,7 +67,7 @@ export function getExpenseMonthBreakdown(period?: DateRange): Promise<ExpenseMon
   const query = period ? `?${new URLSearchParams({ from: period.from, to: period.to })}` : '';
   return apiRequest(`/expenses/month-breakdown${query}`);
 }
-  
+
 export function createExpense(input: ExpenseInput): Promise<Expense> {
   return apiRequest('/expenses', { method: 'POST', json: input });
 }
