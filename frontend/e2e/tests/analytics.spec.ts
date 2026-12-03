@@ -104,7 +104,7 @@ test('the tag menu lists the tags expenses actually have', async ({ page }) => {
   const line = form.getByRole('group', { name: 'Expense item 1' });
   await line.getByLabel('Description').fill('Craft paper roll');
   await line.getByLabel('Qty').fill('1');
-  await line.getByLabel(/Unit cost/).fill('4.50');
+  await line.getByLabel(/Price per product/).fill('4.50');
   await form.getByLabel('Date').fill(today());
   await form.getByLabel('Tag').selectOption('supplies'); // a starter tag
   await form.getByRole('button', { name: 'Save' }).click();
