@@ -352,8 +352,8 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
                       value={row.count}
                       required
                       aria-invalid={errors.tiers ? true : undefined}
-                    aria-describedby={errors.tiers ? 'discount-tiers-error' : undefined}
-                    onChange={(event) =>
+                      aria-describedby={errors.tiers ? 'discount-tiers-error' : undefined}
+                      onChange={(event) =>
                         touch(setTiers)(
                           tiers.map((entry, i) =>
                             i === index ? { ...entry, count: event.target.value } : entry,
@@ -374,8 +374,8 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
                       value={row.price}
                       required
                       aria-invalid={errors.tiers ? true : undefined}
-                    aria-describedby={errors.tiers ? 'discount-tiers-error' : undefined}
-                    onChange={(event) =>
+                      aria-describedby={errors.tiers ? 'discount-tiers-error' : undefined}
+                      onChange={(event) =>
                         touch(setTiers)(
                           tiers.map((entry, i) =>
                             i === index ? { ...entry, price: event.target.value } : entry,
