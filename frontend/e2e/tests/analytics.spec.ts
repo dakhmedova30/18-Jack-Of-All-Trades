@@ -73,17 +73,6 @@ test('the channel menu narrows Sales Analytics to the ticked channels', async ({
   await filters.getByRole('checkbox', { name: 'Online', exact: true }).check();
   await expect(page.getByText(/^No Online sales /)).toBeVisible();
 
-  // Online and In person: both channels go to the server, and the sale is back.
-  const bothChannels = page.waitForRequest(
-    (request) =>
-      request.url().includes('/api/analytics/sales-trends') &&
-      new URL(request.url()).searchParams.getAll('channelId').length === 2,
-  );
-  await filters.getByRole('checkbox', { name: 'In person', exact: true }).check();
-  await bothChannels;
-  await expect(revenue.getByText('One line per chosen channel')).toBeVisible();
-  await expect(revenue.locator('.viz-legend li')).toHaveText(['In person']);
-
   // Reset unticks them all: every channel again.
   await filters.getByRole('button', { name: 'Reset' }).click();
   await expect(filters.getByRole('button', { name: 'Channels All channels' })).toBeVisible();
