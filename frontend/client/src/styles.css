@@ -2138,6 +2138,11 @@ select {
 
 /* ---------- Home ---------- */
 
+.home {
+  container-name: home-dashboard;
+  container-type: inline-size;
+}
+
 .home-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -2157,7 +2162,6 @@ select {
 
 .home-cards {
   display: grid;
-  /* Two big cards per row; one per row on narrow screens (see the 720px breakpoint). */
   grid-template-columns: repeat(2, minmax(0, 1fr));
   /* Every row as tall as the tallest, so all four cards are the same size. */
   grid-auto-rows: 1fr;
@@ -2165,11 +2169,19 @@ select {
   margin-top: 1.5rem;
 }
 
+@container home-dashboard (max-width: 49.5rem) {
+  .home-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .home-card {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
   min-width: 0;
+  container-name: home-card;
+  container-type: inline-size;
   padding: 1.5rem;
   border: var(--border-default) var(--color-border);
   border-radius: 12px;
@@ -2189,14 +2201,17 @@ select {
 
 .home-card__header {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
 }
 
 .home-card__title {
+  min-width: 0;
   font-size: 1.6rem;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* "Last 30 days", "Most recent": what period the card's preview covers. Analytics' totals and the
@@ -2212,6 +2227,13 @@ select {
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.home-card__timeframe {
+  max-width: 100%;
+  flex-shrink: 1;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .home-card__preview {
@@ -2266,15 +2288,59 @@ select {
 }
 
 .home-activity__label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .home-activity__amount {
+  justify-self: end;
+  min-width: max-content;
   white-space: nowrap;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+@container home-card (max-width: 25rem) {
+  .home-card__header {
+    gap: 0.5rem;
+  }
+
+  .home-activity__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'label amount'
+      'date amount';
+    align-items: center;
+    gap: 0.1rem 0.75rem;
+    padding-block: 0.1rem;
+  }
+
+  .home-activity__label {
+    grid-area: label;
+  }
+
+  .home-activity__date {
+    grid-area: date;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .home-activity__amount {
+    grid-area: amount;
+    grid-row: 1 / span 2;
+  }
+}
+
+@container home-dashboard (max-width: 24rem) {
+  .home-card {
+    padding: 1rem;
+  }
+
+  .home-card__preview {
+    padding: 0.6rem;
+  }
 }
 
 .home-activity__amount--income {
@@ -2331,9 +2397,11 @@ select {
 }
 
 .home-seller__name {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-family: var(--font-header);
   font-size: 1.3rem;
   font-weight: 700;
@@ -2353,22 +2421,27 @@ select {
 /* Analytics: the Revenue Overview chart, axis titles, and the legend on the right. */
 .home-chart {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 9rem);
+  grid-template-areas: 'y-title plot legend';
   align-items: center;
   gap: 0.6rem;
   width: 100%;
 }
 
 .home-chart__plot {
+  grid-area: plot;
   display: flex;
   flex-direction: column;
   align-items: center;
   min-width: 0;
 }
 
+.home-chart__plot .chart-fit {
+  width: 100%;
+}
+
 .home-chart__plot .viz {
   width: 100%;
-  max-height: 245px;
 }
 
 /* Bigger axis numbers and dates than the full-size charts on the Analytics page. */
@@ -2384,6 +2457,7 @@ select {
 }
 
 .home-chart__y-title {
+  grid-area: y-title;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   font-size: 1.05rem;
@@ -2391,9 +2465,11 @@ select {
 }
 
 .home-chart__legend {
+  grid-area: legend;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+  min-width: 0;
   max-width: 9rem;
 }
 
@@ -2407,6 +2483,43 @@ select {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.home-chart .chart-fit .viz-label:not(.viz-label--bar) {
+  font-size: 13px;
+}
+
+@container home-card (max-width: 25rem) {
+  .home-chart {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'y-title'
+      'plot'
+      'legend';
+    gap: 0.35rem;
+  }
+
+  .home-chart__y-title {
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+
+  .home-chart__x-title {
+    display: none;
+  }
+
+  .home-chart__legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    max-width: none;
+  }
+
+  .home-chart__legend .viz-legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.8rem;
+  }
 }
 
 /* ---------- Summary panels & ranked lists (Inventory, Sales, Expenses) ---------- */
@@ -4064,14 +4177,10 @@ textarea.settings-row__input {
     text-align: left;
   }
 
-  /* ---------- Home: one card per row ---------- */
+  /* ---------- Home ---------- */
 
   .home-header__title {
     font-size: 1.9rem;
-  }
-
-  .home-cards {
-    grid-template-columns: 1fr;
   }
 
   /* ---------- Summary panels ---------- */
