@@ -12,7 +12,6 @@ test('Home card layouts follow available content width when the sidebar toggles'
   await addSale(page, { item: itemName, qty: 1 });
   await page.goto('/');
 
-  const cards = page.locator('.home-cards');
   const columnCount = (selector: string) =>
     page.locator(selector).evaluate((element) => {
       const tracks = getComputedStyle(element).gridTemplateColumns.trim();
