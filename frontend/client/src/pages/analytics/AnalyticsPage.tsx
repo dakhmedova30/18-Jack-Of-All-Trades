@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { getAnalyticsSummary, getInventoryByTag } from '../../api/analytics';
 import { CsvTransfer } from '../../components/CsvTransfer';
+import { DateRangeText } from '../../components/DateRangeText';
 import { ExpenseScopeNotice } from '../../components/ExpenseScopeNotice';
 import { Link } from 'react-router-dom';
 import { useAnalyticsDateRange } from '../../hooks/useAnalyticsDateRange';
@@ -262,6 +263,9 @@ function AnalyticsContent({ data, period }: AnalyticsContentProps) {
       ? `Expenses came to ${percentOf(data.totalExpensesCents, data.totalRevenueCents)}% of revenue ${phrase}.`
       : `No revenue ${phrase} to set against ${money(data.totalExpensesCents)} of expenses.`;
 
+  // Each total names the dates it covers, as the Sales and Expense Analytics cards do.
+  const timeframe = <DateRangeText {...period} />;
+
   return (
     <>
       <div className="analytics-stats">
@@ -269,9 +273,20 @@ function AnalyticsContent({ data, period }: AnalyticsContentProps) {
           label="Net Profit"
           value={money(data.netProfitCents)}
           tone={data.netProfitCents >= 0 ? 'positive' : 'negative'}
+          timeframe={timeframe}
         />
-        <StatCard label="Total Revenue" value={money(data.totalRevenueCents)} tone="neutral" />
-        <StatCard label="Total Expenses" value={money(data.totalExpensesCents)} tone="neutral" />
+        <StatCard
+          label="Total Revenue"
+          value={money(data.totalRevenueCents)}
+          tone="neutral"
+          timeframe={timeframe}
+        />
+        <StatCard
+          label="Total Expenses"
+          value={money(data.totalExpensesCents)}
+          tone="neutral"
+          timeframe={timeframe}
+        />
       </div>
 
       {/* Fills the height the side cards give it, so the chart ends level with them. */}
@@ -396,12 +411,17 @@ interface StatCardProps {
   label: string;
   value: string;
   tone: 'positive' | 'negative' | 'neutral';
+  /** The dates the value covers, as a pill at the top right. */
+  timeframe?: ReactNode;
 }
 
-function StatCard({ label, value, tone }: StatCardProps) {
+function StatCard({ label, value, tone, timeframe }: StatCardProps) {
   return (
     <div className={`stat-card stat-card--${tone}`}>
-      <span className="stat-card__label">{label}</span>
+      <div className="stat-card__header">
+        <span className="stat-card__label">{label}</span>
+        {timeframe && <span className="stat-card__timeframe">{timeframe}</span>}
+      </div>
       <span className="stat-card__value">{value}</span>
     </div>
   );

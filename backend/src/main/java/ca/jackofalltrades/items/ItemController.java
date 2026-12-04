@@ -8,8 +8,10 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -69,11 +71,14 @@ public class ItemController {
     /** Literal paths, so Spring matches them before {@code /{id}}; they are never parsed as ids. */
     @GetMapping("/insights")
     public InventoryInsights insights(
-            // Leave out for this UTC month; give a number for the last that many days, up to now.
+            // Leave all out for this UTC month; give a number for the last that many days, up to
+            // now; or from and to (ISO dates, both included) for the period Analytics chose.
             @RequestParam(required = false)
             @Min(value = 1, message = "Must be at least 1")
-            @Max(value = 365, message = "Must be at most 365") Integer days) {
-        return itemService.insights(days);
+            @Max(value = 365, message = "Must be at most 365") Integer days,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return itemService.insights(days, from, to);
     }
 
     @GetMapping("/low-stock")

@@ -140,6 +140,33 @@ describe('AnalyticsPage', () => {
     expect(screen.queryByRole('heading', { name: 'Sales channel' })).not.toBeInTheDocument();
   });
 
+  it('labels each total with the dates it covers, following the filter', async () => {
+    vi.mocked(analyticsApi.getAnalyticsSummary).mockResolvedValue(twoMonths);
+    render(<AnalyticsPage />, { wrapper: Providers });
+
+    /** The total labelled `label` ("Total Revenue" is the chart's legend too, hence the selector). */
+    const total = async (label: string) =>
+      (await screen.findByText(label, { selector: '.stat-card__label' })).closest(
+        '.stat-card',
+      ) as HTMLElement;
+    const datesOn = async (label: string) =>
+      (await total(label)).querySelector('.stat-card__timeframe');
+
+    const profit = await total('Net Profit');
+    expect(await within(profit).findByText('450.00 CAD')).toBeInTheDocument();
+    for (const label of ['Net Profit', 'Total Revenue', 'Total Expenses']) {
+      expect(await datesOn(label)).toHaveTextContent(/^Nov 1, 2025.*Oct 29, 2026$/);
+    }
+
+    fireEvent.change(await screen.findByLabelText('Start date', { selector: 'input' }), {
+      target: { value: '2026-10-01' },
+    });
+    await waitFor(async () =>
+      expect(await datesOn('Total Revenue')).toHaveTextContent(/^Oct 1.*Oct 29, 2026$/),
+    );
+    expect(await datesOn('Net Profit')).toHaveTextContent(/^Oct 1.*Oct 29, 2026$/);
+  });
+
   it('charts total revenue and total expenses as two lines on one chart', async () => {
     vi.mocked(analyticsApi.getAnalyticsSummary).mockResolvedValue(twoMonths);
     render(<AnalyticsPage />, { wrapper: Providers });

@@ -226,7 +226,7 @@ A page customers can read **without logging in**: the business's public details 
 | Method | Path | Request body | Success |
 | --- | --- | --- | --- |
 | `GET` | `/api/items?page&pageSize&search&sort&order` | — | `200` `Paginated<Item>` |
-| `GET` | `/api/items/insights` | query: `days` (optional, 1–365) | `200` `InventoryInsights` |
+| `GET` | `/api/items/insights` | query: `days` (optional, 1–365), or `from` and `to` (optional dates, both included) | `200` `InventoryInsights` |
 | `GET` | `/api/items/low-stock?limit` | — | `200` `LowStock` |
 | `GET` | `/api/items/tags` | — | `200` `{ name, itemCount }[]`, the tags in use, most used first |
 | `PUT` | `/api/items/tags?name=Old` | `{ "name": "New" }` | `200` `{ name, itemCount }`; renames the tag on every item that has it (an item that already has `New` just loses `Old`). `400` invalid name (same rules as an item tag); `404` no item has `Old` |
@@ -258,7 +258,9 @@ A page customers can read **without logging in**: the business's public details 
 // sold the fewest units in it (null if nothing sold; ties go to less revenue, then the later
 // name), every in-stock item (quantity > 0) with no sales in it, by name, and what those are
 // worth at selling price (notSellingValueCents, part of stockValueCents). The period is this
-// UTC month, or with ?days=N the last N days up to now; periodStart/periodEnd give it.
+// UTC month; with ?days=N the last N days up to now; or with ?from&to those whole UTC days, both
+// included (the same rules and 400s as the Analytics trends; days with from/to is a 400 too).
+// periodStart/periodEnd give it.
 {
   "stockValueCents": 482000, "totalUnits": 310,
   "periodStart": "2026-10-01T00:00:00.000Z", "periodEnd": "2026-11-01T00:00:00.000Z",
@@ -302,7 +304,7 @@ One photo per item, with the same upload rules as the profile picture (§2). Ite
 | Method | Path | Request body | Success |
 | --- | --- | --- | --- |
 | `GET` | `/api/sales?page&pageSize&search&sort&order&channelId&from&to` | — | `200` `Paginated<Sale>` |
-| `GET` | `/api/sales/month-summary` | — | `200` `SalesMonthSummary` |
+| `GET` | `/api/sales/month-summary?from&to` | — | `200` `SalesMonthSummary` |
 | `GET` | `/api/sales/{id}` | — | `200` `Sale` |
 | `POST` | `/api/sales` | `SaleInput` | `201` `Sale` |
 | `PATCH` | `/api/sales/{id}` | `SaleInput`: **replaces** the whole sale, including all lines | `200` `Sale` |
@@ -311,6 +313,7 @@ One photo per item, with the same upload rules as the profile picture (§2). Ite
 
 - **List:** `search` matches tags, the description, the channel's name, or item names on the sale's lines. `sort` is `soldAt` (default), `id`, `total`, `tags` (first tag) or `channel` (channel name); `order` is `desc` (default) or `asc`. Sorting by `tags` or `channel` ignores case; untagged sales go last either way.
 - **Filters** (all optional, combined with each other and with `search`): `channelId` keeps one channel's sales (another business's channel matches nothing). `from` and `to` are dates (`2026-10-01`) and both ends are inclusive whole UTC days, as the app displays dates; either may be given alone. `400 'from' must be on or before 'to'` for a backwards range, `400 Invalid value for 'from'` for a value that isn't a real date, `400 'from' must be a date between the years 1 and 9999` outside those years, and a validation error on `channelId` below 1.
+- **`month-summary`:** this UTC month, or with `from` and `to` (dates, both included, whole UTC days) the period Sales Analytics' date filter chose. Give both or neither (`400 Give both 'from' and 'to', or neither`); `400 'from' must be on or before 'to'`; `400 The period must be shorter than 100 years`; `400 Invalid value for 'from'` for a value that isn't a date.
 
 ```json
 // Sale
@@ -397,7 +400,7 @@ were recorded in different currencies.
 
 *Source: `claude-demo`; sorting and `month-breakdown` from `merge-ui-mods`; description and expense tags from `implement-user-login` (Oct 22).*
 
-Same endpoints as Sales, with `GET /api/expenses/month-breakdown` in place of `month-summary`.
+Same endpoints as Sales, with `GET /api/expenses/month-breakdown?from&to` in place of `month-summary`.
 `GET /api/expenses/line-report` returns all classified expense lines with their original transaction IDs,
 source and display currencies, and line totals for the grouped expense views.
 
@@ -433,9 +436,10 @@ source and display currencies, and line totals for the grouped expense views.
   ]
 }
 
-// ExpenseMonthBreakdown: restock spending vs running costs this month
+// ExpenseMonthBreakdown: restock spending vs running costs this month (or the chosen period)
 {
   "periodStart": "2026-10-01T00:00:00.000Z", "periodEnd": "2026-11-01T00:00:00.000Z",
+  "previousPeriodStart": "2026-09-01T00:00:00.000Z",
   "restockCents": 15000, "runningCents": 2500, "totalCents": 17500,
   "previousTotalCents": 21000,
   "largestExpense": { "id": 5, "incurredAt": "2026-10-10T12:00:00.000Z", "description": "Flower Print x 200, Shipping x 1", "totalCents": 17500 },
@@ -464,7 +468,7 @@ source and display currencies, and line totals for the grouped expense views.
 - `totalCents` (line and expense) is calculated by the server.
 - Editing or deleting an expense undoes its restocks first. If that stock has since been sold → `400 Can't undo the restock of "Flower Print": only 3 in stock, need to remove 10 (some may have already been sold)`, and nothing changes. Lines whose item was deleted are skipped.
 - `bulk-delete` skips ids that don't exist or aren't yours; `deleted` counts only the expenses actually deleted. If any one of them can't be undone, none are deleted.
-- `month-breakdown`: `restockCents` sums lines with an item, `runningCents` lines without one (a restock whose item was deleted counts as running). `topRestockItems` lists up to 5 items, most spent first, ties by name. `previousTotalCents` is the whole of last month's spending (this month's is only so far). `largestExpense` is this month's costliest expense, each converted to the account's currency first (the later one, then the higher id, on a tie); `null` with no expenses.
+- `month-breakdown`: this UTC month, or with `from` and `to` the period Expense Analytics' date filter chose (the same rules and 400s as `month-summary`, §4). `restockCents` sums lines with an item, `runningCents` lines without one (a restock whose item was deleted counts as running). `topRestockItems` lists up to 5 items, most spent first, ties by name. `previousTotalCents` is the spending in `[previousPeriodStart, periodStart)`: the whole of last month for this month (this month's is only so far), otherwise the same number of days just before the chosen period (Sep 1–Nov 30 compares with Jun 2–Aug 31). `largestExpense` is the period's costliest expense, each converted to the account's currency first (the later one, then the higher id, on a tie); `null` with no expenses.
 
 ### 5.1 Expense tags: `/api/expense-tags`
 

@@ -17,7 +17,7 @@ async function box(locator: Locator) {
   return found;
 }
 
-/** The deeper page's filters and this month's cards beside them. */
+/** The deeper page's filters and the cards beside them, which follow its dates. */
 function topRow(page: Page) {
   return {
     filters: page.getByRole('complementary', { name: 'Filters' }),
@@ -25,7 +25,7 @@ function topRow(page: Page) {
   };
 }
 
-test("Sales and Expense Analytics put the filters beside this month's cards, two by two", async ({
+test('Sales and Expense Analytics put the filters beside their cards, two by two', async ({
   page,
 }) => {
   await registerNewBusiness(page);
@@ -51,6 +51,11 @@ test("Sales and Expense Analytics put the filters beside this month's cards, two
     expect(Math.abs(a!.y - b!.y)).toBeLessThan(2);
     expect(Math.abs(c!.y - d!.y)).toBeLessThan(2);
     expect(c!.y).toBeGreaterThan(a!.y + a!.height - 2);
+
+    // Each card names the dates it covers at its top right: the filter's, the same on all four.
+    const dates = await cards.locator('.summary-panel__timeframe').allInnerTexts();
+    expect(dates).toHaveLength(4);
+    expect(new Set(dates).size).toBe(1);
   }
 });
 

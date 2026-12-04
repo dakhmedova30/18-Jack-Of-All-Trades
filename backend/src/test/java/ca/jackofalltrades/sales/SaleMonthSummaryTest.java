@@ -80,4 +80,47 @@ class SaleMonthSummaryTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.largestSale.soldAt").value(MONTH_START.plusDays(1).toInstant().toString()))
                 .andExpect(jsonPath("$.largestSale.totalCents").value(201));
     }
+
+    @Test
+    void fromAndToCoverThatPeriodWithBothDaysIncluded() throws Exception {
+        Cookie mine = registerAndLogin();
+        int business = businessId(mine);
+        OffsetDateTime sep1 = OffsetDateTime.parse("2025-09-01T00:00:00Z");
+        OffsetDateTime dec1 = OffsetDateTime.parse("2025-12-01T00:00:00Z");
+        insertSale(business, sep1, 300);                               // Sep 1's first moment
+        int largest = insertSale(business, dec1.minusSeconds(1), 900); // Nov 30's last
+        insertSale(business, sep1.minusSeconds(1), 5000);              // Aug 31
+        insertSale(business, dec1, 5000);                              // Dec 1
+
+        mockMvc.perform(get("/api/sales/month-summary").param("from", "2025-09-01").param("to", "2025-11-30")
+                        .cookie(mine))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.periodStart").value(sep1.toInstant().toString()))
+                .andExpect(jsonPath("$.periodEnd").value(dec1.toInstant().toString()))
+                .andExpect(jsonPath("$.saleCount").value(2))
+                .andExpect(jsonPath("$.revenueCents").value(1200))
+                .andExpect(jsonPath("$.averageSaleCents").value(600))
+                .andExpect(jsonPath("$.largestSale.id").value(largest));
+    }
+
+    @Test
+    void aPeriodNeedsBothEndsTheRightWayRound() throws Exception {
+        Cookie cookie = registerAndLogin();
+
+        mockMvc.perform(get("/api/sales/month-summary").param("from", "2025-09-01").cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("Give both 'from' and 'to', or neither"));
+        mockMvc.perform(get("/api/sales/month-summary").param("from", "2025-11-30").param("to", "2025-09-01")
+                        .cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("'from' must be on or before 'to'"));
+        mockMvc.perform(get("/api/sales/month-summary").param("from", "1900-01-01").param("to", "2025-01-01")
+                        .cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("The period must be shorter than 100 years"));
+        mockMvc.perform(get("/api/sales/month-summary").param("from", "2025-13-01").param("to", "2025-12-31")
+                        .cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("Invalid value for 'from'"));
+    }
 }
