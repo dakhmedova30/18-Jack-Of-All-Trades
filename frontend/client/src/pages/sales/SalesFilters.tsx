@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { listChannels } from '../../api/channels';
 import { getErrorMessage } from '../../api/http';
+import { Select } from '../../components/Select';
 import type { Channel } from '../../types';
 
 /** The filter inputs' raw values; '' means "any". Dates are "YYYY-MM-DD", as `<input type="date">` gives them. */
@@ -58,7 +59,7 @@ export function SalesFilters({ value, onChange }: SalesFiltersProps) {
     <div className="sales-filters" role="group" aria-label="Filter sales">
       <div className="filter-field">
         <label htmlFor="sales-filter-channel">Channel</label>
-        <select
+        <Select
           id="sales-filter-channel"
           value={value.channelId}
           onChange={(event) => onChange({ ...value, channelId: event.target.value })}
@@ -70,7 +71,7 @@ export function SalesFilters({ value, onChange }: SalesFiltersProps) {
               {channel.name}
             </option>
           ))}
-        </select>
+        </Select>
         {channelsError && (
           <span id="sales-filter-channel-error" className="field-error">
             {channelsError}

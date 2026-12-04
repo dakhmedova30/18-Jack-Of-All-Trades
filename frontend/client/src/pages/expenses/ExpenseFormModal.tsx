@@ -7,6 +7,7 @@ import { getErrorMessage } from '../../api/http';
 import { Modal } from '../../components/Modal';
 import { PlusIcon, TrashIcon } from '../../components/icons';
 import { DescriptionRow } from '../../components/DescriptionRow';
+import { Select } from '../../components/Select';
 import { SelectWithAddRow } from '../../components/SelectWithAddRow';
 import { dateInputValueToIso, isoToDateInputValue } from '../../utils/date';
 import { describeLines } from '../../utils/describeLines';
@@ -278,7 +279,7 @@ export function ExpenseFormModal({ expense, onCancel, onSubmit }: ExpenseFormMod
         <div className="form-row">
           <label htmlFor="expense-currency">Currency</label>
           <div className="form-row__control">
-            <select
+            <Select
               id="expense-currency"
               value={currency}
               onChange={(event) => {
@@ -291,7 +292,7 @@ export function ExpenseFormModal({ expense, onCancel, onSubmit }: ExpenseFormMod
                   {code}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
         <DescriptionRow
@@ -322,7 +323,7 @@ export function ExpenseFormModal({ expense, onCancel, onSubmit }: ExpenseFormMod
 
                   <div className="sale-line__field">
                     <label htmlFor={`${line.key}-item`}>Item (optional)</label>
-                    <select
+                    <Select
                       id={`${line.key}-item`}
                       value={line.itemId}
                       onChange={(event) =>
@@ -340,7 +341,7 @@ export function ExpenseFormModal({ expense, onCancel, onSubmit }: ExpenseFormMod
                           {item.name} (restock, {item.quantity} in stock)
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="sale-line__field">
@@ -431,7 +432,7 @@ export function ExpenseFormModal({ expense, onCancel, onSubmit }: ExpenseFormMod
                   <div className="expense-line__metadata">
                     <div className="sale-line__field">
                       <label htmlFor={`${line.key}-type`}>Type</label>
-                      <select
+                      <Select
                         id={`${line.key}-type`}
                         value={line.type}
                         onChange={(event) =>
@@ -443,7 +444,7 @@ export function ExpenseFormModal({ expense, onCancel, onSubmit }: ExpenseFormMod
                             {type[0].toUpperCase() + type.slice(1)}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </div>
                     <div className="sale-line__field">
                       <label htmlFor={`${line.key}-category`}>Category</label>

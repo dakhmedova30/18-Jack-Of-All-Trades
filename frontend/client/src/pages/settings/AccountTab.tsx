@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { getErrorMessage } from '../../api/http';
+import { Select } from '../../components/Select';
 import { useAuth } from '../../hooks/useAuth';
 import type { Business } from '../../types';
 import { SettingsRow } from './SettingsRow';
@@ -199,7 +200,7 @@ function SelectRow({
 }) {
   return (
     <SettingsRow label={label}>
-      <select
+      <Select
         className="settings-row__input"
         aria-label={label}
         value={value}
@@ -211,7 +212,7 @@ function SelectRow({
             {option}
           </option>
         ))}
-      </select>
+      </Select>
     </SettingsRow>
   );
 }

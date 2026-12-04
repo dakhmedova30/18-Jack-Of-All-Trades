@@ -13,6 +13,7 @@ import { ExpenseScopeNotice } from '../../components/ExpenseScopeNotice';
 import { CsvTransfer } from '../../components/CsvTransfer';
 import { PlusIcon, TrashIcon } from '../../components/icons';
 import { Pagination } from '../../components/Pagination';
+import { Select } from '../../components/Select';
 import { TagList } from '../../components/TagList';
 import { Toolbar } from '../../components/Toolbar';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -285,7 +286,7 @@ export function ExpensesPage() {
       <div className="expense-report-controls">
         <div className="filter-field">
           <label htmlFor="expenses-view">View</label>
-          <select
+          <Select
             id="expenses-view"
             value={view}
             onChange={(event) => setView(event.target.value as typeof view)}
@@ -293,11 +294,11 @@ export function ExpensesPage() {
             <option value="individual">Individual expenses</option>
             <option value="category">Category / sub-category groups</option>
             <option value="manufacturer">Manufacturer groups</option>
-          </select>
+          </Select>
         </div>
         <div className="filter-field">
           <label htmlFor="expense-filter-category">Category</label>
-          <select
+          <Select
             id="expense-filter-category"
             value={category === undefined ? '__all__' : category === '' ? '__blank__' : category}
             onChange={(event) => {
@@ -313,11 +314,11 @@ export function ExpensesPage() {
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="filter-field">
           <label htmlFor="expense-filter-subcategory">Sub-category</label>
-          <select
+          <Select
             id="expense-filter-subcategory"
             value={
               subcategory === undefined ? '__all__' : subcategory === '' ? '__blank__' : subcategory
@@ -335,11 +336,11 @@ export function ExpensesPage() {
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="filter-field">
           <label htmlFor="expense-filter-manufacturer">Manufacturer</label>
-          <select
+          <Select
             id="expense-filter-manufacturer"
             value={
               manufacturer === undefined
@@ -361,11 +362,11 @@ export function ExpensesPage() {
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="filter-field">
           <label htmlFor="expense-filter-type">Type</label>
-          <select
+          <Select
             id="expense-filter-type"
             value={type ?? ''}
             onChange={(event) => {
@@ -379,7 +380,7 @@ export function ExpensesPage() {
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="filter-field">
           <label htmlFor="expense-filter-from">Date from</label>

@@ -3,6 +3,7 @@ import { listDiscountAppliesTo } from '../../api/discounts';
 import { ApiError, getErrorMessage } from '../../api/http';
 import { FormRow } from '../../components/FormRow';
 import { Modal } from '../../components/Modal';
+import { Select } from '../../components/Select';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useLoad } from '../../hooks/useLoad';
 import {
@@ -217,18 +218,18 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
         </FormRow>
 
         <FormRow label="Type" htmlFor="discount-isCharge">
-          <select
+          <Select
             id="discount-isCharge"
             value={isCharge ? 'charge' : 'discount'}
             onChange={(event) => touch(setIsCharge)(event.target.value === 'charge')}
           >
             <option value="discount">Discount (takes money off)</option>
             <option value="charge">Charge (adds money)</option>
-          </select>
+          </Select>
         </FormRow>
 
         <FormRow label="Applicable to" htmlFor="discount-appliesTo">
-          <select
+          <Select
             id="discount-appliesTo"
             value={appliesTo}
             onChange={(event) => touch(setAppliesTo)(event.target.value)}
@@ -241,11 +242,11 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
                 {tag}
               </option>
             ))}
-          </select>
+          </Select>
         </FormRow>
 
         <FormRow label="Kind" htmlFor="discount-kind">
-          <select
+          <Select
             id="discount-kind"
             value={kind}
             onChange={(event) => touch(setKind)(event.target.value as DiscountKind)}
@@ -255,11 +256,11 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
                 {KIND_LABELS[option]}
               </option>
             ))}
-          </select>
+          </Select>
         </FormRow>
 
         <FormRow label="Currency" htmlFor="discount-currency">
-          <select
+          <Select
             id="discount-currency"
             value={currency}
             onChange={(event) => touch(setCurrency)(event.target.value as CurrencyCode)}
@@ -269,7 +270,7 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
                 {code}
               </option>
             ))}
-          </select>
+          </Select>
         </FormRow>
 
         {kind === 'PRESET' && (
@@ -307,14 +308,14 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
               label={kind === 'PRESET' ? 'The extra items are' : 'Value type'}
               htmlFor="discount-valueType"
             >
-              <select
+              <Select
                 id="discount-valueType"
                 value={valueType}
                 onChange={(event) => touch(setValueType)(event.target.value as DiscountValueType)}
               >
                 <option value="PERCENT">Percentage</option>
                 <option value="AMOUNT">Amount</option>
-              </select>
+              </Select>
             </FormRow>
             <FormRow label={valueLabel} htmlFor="discount-value" error={errors.value} required>
               <input
