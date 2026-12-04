@@ -385,7 +385,7 @@ export function InventoryPage() {
                 );
               })}
               <th className="numeric">Amount sold</th>
-              <th className="numeric">Total</th>
+              <th className="numeric">Total sold</th>
               <th>Size</th>
               <th>Tags</th>
               <th className="table__action">Delete</th>

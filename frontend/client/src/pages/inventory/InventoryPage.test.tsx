@@ -53,6 +53,7 @@ describe('InventoryPage', () => {
 
     expect(await screen.findByText('Tea')).toBeInTheDocument();
     expect(screen.getByText('4.50 CAD')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Total sold' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByRole('dialog', { name: 'Add new item' })).toBeInTheDocument();
