@@ -154,6 +154,44 @@ class ItemInsightsTest extends PostgresTestBase {
     }
 
     @Test
+    void fromAndToChooseThePeriodOfTheSellers() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        Instant oct1 = Instant.parse("2025-10-01T00:00:00Z");
+        Instant nov1 = Instant.parse("2025-11-01T00:00:00Z");
+        int candle = insertItem(business, "Candle", 10, 1000);
+        int soap = insertItem(business, "Soap", 10, 500);
+        int mug = insertItem(business, "Mug", 10, 1500);
+        insertSale(business, oct1, soap, "Soap", 2, 500);                       // Oct 1's first moment
+        insertSale(business, nov1.minusSeconds(1), candle, "Candle", 5, 1000);  // Oct 31's last
+        insertSale(business, oct1.minusSeconds(1), mug, "Mug", 50, 1500);       // Sep 30
+        insertSale(business, nov1, mug, "Mug", 50, 1500);                       // Nov 1
+
+        mockMvc.perform(get("/api/items/insights").param("from", "2025-10-01").param("to", "2025-10-31")
+                        .cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.periodStart").value(oct1.toString()))
+                .andExpect(jsonPath("$.periodEnd").value(nov1.toString()))
+                .andExpect(jsonPath("$.bestSellers[*].name", contains("Candle", "Soap")))
+                .andExpect(jsonPath("$.bestSellers[0].unitsSold").value(5))
+                .andExpect(jsonPath("$.worstSeller.name").value("Soap"))
+                .andExpect(jsonPath("$.notSelling[*].name", contains("Mug")));
+    }
+
+    @Test
+    void daysAndAPeriodCantBeCombined() throws Exception {
+        Cookie cookie = registerAndLogin();
+
+        mockMvc.perform(get("/api/items/insights").param("days", "30").param("from", "2025-10-01")
+                        .param("to", "2025-10-31").cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("Give 'days', or 'from' and 'to', not both"));
+        mockMvc.perform(get("/api/items/insights").param("from", "2025-10-01").cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("Give both 'from' and 'to', or neither"));
+    }
+
+    @Test
     void bestSellersIgnoreOtherBusinesses() throws Exception {
         Cookie cookie = registerAndLogin();
         Cookie other = registerAndLogin();

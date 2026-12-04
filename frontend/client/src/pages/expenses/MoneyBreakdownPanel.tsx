@@ -1,5 +1,7 @@
-import type { ExpenseMonthBreakdown } from '../../types';
+import { DateRangeText } from '../../components/DateRangeText';
+import type { DateRange, ExpenseMonthBreakdown } from '../../types';
 import { useCurrency } from '../../hooks/useCurrency';
+import { daysCovered } from '../../utils/date';
 import { formatCents } from '../../utils/money';
 import { SummaryPanel } from '../../components/SummaryPanel';
 import { SERIES_COLORS } from '../analytics/charts';
@@ -13,14 +15,20 @@ export interface MoneyBreakdownPanelProps {
   error?: string;
   loading: boolean;
   reload: () => void;
+  /** The period asked for, shown until its figures arrive. */
+  period?: DateRange;
 }
 
-/** This month's spending split into restocks (inventory) vs running costs, as a bar and rows. */
-export function MoneyBreakdownPanel({ data, error, loading, reload }: MoneyBreakdownPanelProps) {
+/** The period's spending split into restocks (inventory) vs running costs, as a bar and rows. */
+export function MoneyBreakdownPanel({
+  data,
+  error,
+  loading,
+  reload,
+  period,
+}: MoneyBreakdownPanelProps) {
   const currency = useCurrency();
-  const month = data
-    ? new Date(data.periodStart).toLocaleDateString('en-CA', { month: 'long', timeZone: 'UTC' })
-    : '';
+  const covered = data ? daysCovered(data.periodStart, data.periodEnd) : period;
   const rows = data
     ? [
         {
@@ -36,11 +44,12 @@ export function MoneyBreakdownPanel({ data, error, loading, reload }: MoneyBreak
   return (
     <SummaryPanel
       title="Where the money goes"
-      context={data && `${month} · ${formatCents(data.totalCents, currency)} total`}
+      timeframe={covered && <DateRangeText {...covered} />}
+      busy={loading && Boolean(data)}
     >
       {error ? (
         <div className="banner banner--error" role="alert">
-          Couldn't load this month's spending: {error}{' '}
+          Couldn't load the spending for this period: {error}{' '}
           <button type="button" className="link-button" onClick={reload}>
             Retry
           </button>
@@ -48,7 +57,7 @@ export function MoneyBreakdownPanel({ data, error, loading, reload }: MoneyBreak
       ) : !data ? (
         <p className="empty-state">{loading ? 'Loading…' : 'No data.'}</p>
       ) : data.totalCents === 0 ? (
-        <p className="empty-state">No expenses yet this month.</p>
+        <p className="empty-state">No expenses in this period.</p>
       ) : (
         <>
           {/* The rows give the same numbers in words, so the bar is decoration for screen readers. */}

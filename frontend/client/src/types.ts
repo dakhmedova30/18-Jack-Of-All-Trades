@@ -136,17 +136,19 @@ export type ExpenseSortField = 'id' | 'incurredAt' | 'total' | 'tags';
 export type SortOrder = 'asc' | 'desc';
 
 export interface ExpenseMonthBreakdown {
-  /** The calendar month covered: [start, end). */
+  /** The period covered, [start, end): the chosen dates, or this calendar month. */
   periodStart: string;
   periodEnd: string;
+  /** The period compared with is [previousPeriodStart, periodStart): as many days just before. */
+  previousPeriodStart: string;
   /** Lines linked to an inventory item. */
   restockCents: number;
   /** Free-text lines: rent, fees, supplies and so on. */
   runningCents: number;
   totalCents: number;
-  /** All of last month's spending, to compare this month's so far with. */
+  /** The spending in the period just before, to compare with. */
   previousTotalCents: number;
-  /** This month's costliest expense, in the account's currency; null with none. */
+  /** The period's costliest expense, in the account's currency; null with none. */
   largestExpense: {
     id: number;
     incurredAt: string;
@@ -158,7 +160,7 @@ export interface ExpenseMonthBreakdown {
 }
 
 export interface SalesMonthSummary {
-  /** The calendar month covered: [start, end). */
+  /** The period covered, [start, end): the chosen dates, or this calendar month. */
   periodStart: string;
   periodEnd: string;
   saleCount: number;

@@ -4,14 +4,17 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * The {@code ExpenseMonthBreakdown} JSON in contract §5: this UTC month's spending,
- * {@code [periodStart, periodEnd)}, split into restocks (lines linked to an item) and running
- * costs (lines without one); last month's whole total, to compare with; the month's largest
- * expense (null with none); and the top 5 restocked items by spend.
+ * The {@code ExpenseMonthBreakdown} JSON in contract §5: the spending in this UTC month, or in the
+ * chosen period, {@code [periodStart, periodEnd)}, split into restocks (lines linked to an item)
+ * and running costs (lines without one); the total of the period just before,
+ * {@code [previousPeriodStart, periodStart)}, to compare with (all of last month for this month,
+ * otherwise the same number of days); the period's largest expense (null with none); and the top
+ * 5 restocked items by spend.
  */
 public record ExpenseMonthBreakdown(
         Instant periodStart,
         Instant periodEnd,
+        Instant previousPeriodStart,
         long restockCents,
         long runningCents,
         long totalCents,

@@ -6,6 +6,7 @@ import ca.jackofalltrades.common.api.BadRequestException;
 import ca.jackofalltrades.common.api.ConflictException;
 import ca.jackofalltrades.common.api.NotFoundException;
 import ca.jackofalltrades.common.api.Paginated;
+import ca.jackofalltrades.common.api.UtcPeriod;
 import ca.jackofalltrades.common.security.CurrentBusiness;
 import java.time.Duration;
 import java.time.Instant;
@@ -81,20 +82,24 @@ public class ItemService {
     }
 
     /**
-     * Stock value, plus the best and worst sellers and unsold in-stock items over a period: this
-     * UTC month when {@code days} is null, otherwise the last {@code days} days up to now.
+     * Stock value, plus the best and worst sellers and unsold in-stock items over a period: the
+     * last {@code days} days up to now; {@code from} to {@code to} (both included, UTC days); or,
+     * with none of them, this UTC calendar month.
      */
     @Transactional(readOnly = true)
-    public InventoryInsights insights(Integer days) {
+    public InventoryInsights insights(Integer days, LocalDate from, LocalDate to) {
         Instant start;
         Instant end;
-        if (days == null) {
-            LocalDate firstOfMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
-            start = firstOfMonth.atStartOfDay(ZoneOffset.UTC).toInstant();
-            end = firstOfMonth.plusMonths(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-        } else {
+        if (days != null) {
+            if (from != null || to != null) {
+                throw new BadRequestException("Give 'days', or 'from' and 'to', not both");
+            }
             end = Instant.now();
             start = end.minus(Duration.ofDays(days));
+        } else {
+            UtcPeriod period = UtcPeriod.chosenOrMonth(LocalDate.now(ZoneOffset.UTC), from, to);
+            start = period.start();
+            end = period.end();
         }
         Integer businessId = currentBusiness.id();
         String currency = businesses.findById(businessId)
