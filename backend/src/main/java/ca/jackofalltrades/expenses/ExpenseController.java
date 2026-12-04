@@ -2,8 +2,8 @@ package ca.jackofalltrades.expenses;
 
 import ca.jackofalltrades.common.api.Ids;
 import ca.jackofalltrades.common.api.Paginated;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import ca.jackofalltrades.common.api.BadRequestException;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

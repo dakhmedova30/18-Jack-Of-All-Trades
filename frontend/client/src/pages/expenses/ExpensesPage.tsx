@@ -9,6 +9,7 @@ import {
   updateExpense,
 } from '../../api/expenses';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { ExpenseScopeNotice } from '../../components/ExpenseScopeNotice';
 import { CsvTransfer } from '../../components/CsvTransfer';
 import { PlusIcon, TrashIcon } from '../../components/icons';
 import { Pagination } from '../../components/Pagination';
@@ -429,6 +430,7 @@ export function ExpensesPage() {
     <section className="page">
       <div>
         <h1>Expenses</h1>
+        <ExpenseScopeNotice />
         <p className="muted">A recap of expenses made over the chosen date range.</p>
       </div>
 

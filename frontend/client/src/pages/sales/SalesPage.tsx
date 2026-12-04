@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { bulkDeleteSales, createSale, deleteSale, listSales, updateSale } from '../../api/sales';
+import {
+  bulkDeleteSales,
+  createSale,
+  deleteSale,
+  getSale,
+  listSales,
+  updateSale,
+} from '../../api/sales';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CsvTransfer } from '../../components/CsvTransfer';
 import { PlusIcon, TrashIcon } from '../../components/icons';
@@ -16,12 +23,15 @@ import { fetchAllPages } from '../../utils/csv';
 import {
   csvId,
   saleCsvRow,
+  saleHasUnsupportedCsvDetails,
   saleInputFromCsv,
   upsertFromCsv,
   SALE_CSV_HEADERS,
   SALE_IMPORT_HEADERS,
 } from '../../utils/businessCsv';
 import { SaleFormModal } from './SaleFormModal';
+import { MarketSaleFormModal } from '../markets/MarketSaleFormModal';
+import type { CurrencyCode } from '../../types';
 import {
   canApplySaleFilters,
   hasSaleFilters,
@@ -76,7 +86,15 @@ export function SalesPage() {
     const input = saleInputFromCsv(record);
     return upsertFromCsv(
       id,
-      (existingId) => updateSale(existingId, input),
+      async (existingId) => {
+        const existing = await getSale(existingId);
+        if (saleHasUnsupportedCsvDetails(existing)) {
+          throw new Error(
+            'This sale has group or special line details that CSV import cannot preserve. Edit it on its sales page.',
+          );
+        }
+        return updateSale(existingId, input);
+      },
       () => createSale(input),
     );
   }
@@ -345,12 +363,32 @@ export function SalesPage() {
 
       {data && <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} />}
 
-      {formState && (
-        <SaleFormModal
-          sale={formState.mode === 'edit' ? formState.sale : undefined}
+      {formState?.mode === 'edit' &&
+      formState.sale.items.some(
+        (line) => line.itemId === null || line.isFree || line.isTrade || line.kind !== 'ITEM',
+      ) ? (
+        <MarketSaleFormModal
+          sale={formState.sale}
+          target={{
+            marketId: null,
+            commissionId: null,
+            miscId: null,
+            channelName: formState.sale.channel?.name ?? '',
+            title: 'Modify sale',
+            currency: formState.sale.originalCurrency as CurrencyCode,
+            defaultDate: '',
+          }}
           onCancel={() => setFormState(null)}
           onSubmit={handleSave}
         />
+      ) : (
+        formState && (
+          <SaleFormModal
+            sale={formState.mode === 'edit' ? formState.sale : undefined}
+            onCancel={() => setFormState(null)}
+            onSubmit={handleSave}
+          />
+        )
       )}
 
       {deleteTarget && (

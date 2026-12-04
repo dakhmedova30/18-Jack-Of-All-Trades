@@ -42,6 +42,7 @@ public class SaleService {
 
     /** The demo's describeLines.ts limit, which is also the description field's limit. */
     static final int DESCRIPTION_MAX = 200;
+    static final long MAX_TOTAL_LINE_QUANTITY = 100_000;
 
     private final SaleRepository sales;
     private final SaleQueries queries;
@@ -168,6 +169,11 @@ public class SaleService {
      * same item sees the stock left by the earlier one. Any failure rolls back the transaction.
      */
     private void apply(Sale sale, SaleInput input, Channel channel, Map<Integer, Item> locked, String currency) {
+        long totalQuantity = input.items().stream().mapToLong(line -> line.quantity()).sum();
+        if (totalQuantity > MAX_TOTAL_LINE_QUANTITY) {
+            throw new BadRequestException("A sale can't include more than "
+                    + MAX_TOTAL_LINE_QUANTITY + " total units");
+        }
         List<SaleLine> lines = new ArrayList<>();
         String saleCurrency = input.currency() != null ? input.currency()
                 : sale.getCurrency() != null ? sale.getCurrency() : currency;
@@ -176,6 +182,15 @@ public class SaleService {
                 .filter(line -> line.getItemId() != null && "ITEM".equals(line.getKind()) && !line.isFree()
                         && !line.isTrade())
                 .collect(Collectors.toMap(SaleLine::getItemId, SaleLine::getUnitPriceCents, (first, ignored) -> first));
+        Map<Integer, Integer> existingQuantities = sale.getLines().stream()
+                .filter(line -> "ITEM".equals(line.getKind()) && line.getItemId() != null)
+                .collect(Collectors.toMap(SaleLine::getItemId, SaleLine::getQuantity, Integer::sum));
+        long remainingOneTime = sale.getLines().stream()
+                .filter(line -> "ITEM".equals(line.getKind()) && line.getItemId() == null)
+                .mapToLong(SaleLine::getQuantity).sum();
+        if (new LinkedHashSet<>(input.discountIds()).size() != input.discountIds().size()) {
+            throw new BadRequestException("Each discount or charge can only be applied once");
+        }
         if (input.items().isEmpty() && input.tipCents() == null) {
             throw new BadRequestException("A sale needs at least one item or a tip");
         }
@@ -202,12 +217,15 @@ public class SaleService {
                 if (line.itemId() != null) {
                     throw new BadRequestException("Item " + line.itemId() + " does not exist");
                 }
-                if (input.miscId() == null) {
-                    throw new BadRequestException("One-time items can only be sold in Miscellaneous");
-                }
                 itemName = line.itemName() == null ? "" : line.itemName().strip();
                 if (itemName.isEmpty()) {
                     throw new BadRequestException("A name is required for a one-time item");
+                }
+                if (input.miscId() == null) {
+                    remainingOneTime -= line.quantity();
+                    if (remainingOneTime < 0 || input.marketId() != null || input.commissionId() != null) {
+                        throw new BadRequestException("One-time items can only be sold in Miscellaneous");
+                    }
                 }
                 if (!Boolean.TRUE.equals(line.isFree()) && !Boolean.TRUE.equals(line.isTrade())
                         && line.unitPriceCents() == null) {
@@ -215,8 +233,12 @@ public class SaleService {
                 }
             } else {
                 itemName = item.getName();
-                if (!item.isActive() && !existingPrices.containsKey(item.getId())) {
-                    throw new BadRequestException("\"" + itemName + "\" is inactive and can't be sold");
+                if (!item.isActive()) {
+                    int remaining = existingQuantities.getOrDefault(item.getId(), 0) - line.quantity();
+                    if (remaining < 0) {
+                        throw new BadRequestException("\"" + itemName + "\" is inactive and can't be sold");
+                    }
+                    existingQuantities.put(item.getId(), remaining);
                 }
                 if (item.getQuantity() < line.quantity()) {
                     throw new BadRequestException("Not enough stock for \"" + itemName + "\" (have "
@@ -249,6 +271,8 @@ public class SaleService {
                 }
             }
         }
+        long eligibleSubtotal = eligiblePrices.stream().mapToLong(Integer::longValue).sum();
+        long appliedDiscountCents = 0;
         for (Integer discountId : input.discountIds()) {
             DiscountResponse discount = discounts.find(sale.getBusinessId(), discountId)
                     .orElseThrow(() -> new BadRequestException("Discount " + discountId + " does not exist"));
@@ -261,6 +285,11 @@ public class SaleService {
                 }
             }
             long amount = DiscountCalculator.amountOffCents(discounts.toRule(discount, saleCurrency), prices);
+            if (!discount.isCharge()) {
+                long remaining = eligibleSubtotal - appliedDiscountCents;
+                amount = Math.min(amount, Math.min(remaining, Integer.MAX_VALUE));
+                appliedDiscountCents += amount;
+            }
             if (amount <= 0) {
                 continue;
             }

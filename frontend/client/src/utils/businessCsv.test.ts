@@ -149,6 +149,11 @@ describe('business CSV mappings', () => {
     expect(
       saleInputFromCsv(parseCsv(encodeCsv(SALE_CSV_HEADERS, [saleRow])).records[0]).items,
     ).toEqual([{ itemId: 2, quantity: 1 }]);
+    const groupedRow = saleCsvRow({ ...sale, marketId: 1 });
+    const groupedRecord = parseCsv(encodeCsv(SALE_CSV_HEADERS, [groupedRow])).records[0];
+    expect(() => saleInputFromCsv(groupedRecord)).toThrow(
+      'details that CSV import cannot preserve',
+    );
     expect(
       expenseInputFromCsv(parseCsv(encodeCsv(EXPENSE_CSV_HEADERS, [expenseRow])).records[0]).items,
     ).toEqual([

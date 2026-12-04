@@ -88,12 +88,12 @@ export interface ItemInput extends Pick<
   Item,
   'name' | 'quantity' | 'unitPriceCents' | 'tags' | 'note' | 'isPublic'
 > {
-  currency: CurrencyCode;
-  width: number | null;
-  height: number | null;
-  sizeUnit: SizeUnit | null;
-  amountSold: number;
-  isActive: boolean;
+  currency?: CurrencyCode;
+  width?: number | null;
+  height?: number | null;
+  sizeUnit?: SizeUnit | null;
+  amountSold?: number;
+  isActive?: boolean;
 }
 
 /** PATCH body: the input fields, plus `clearSize` to remove a size. */
@@ -105,6 +105,8 @@ export interface PublicItem {
   name: string;
   unitPriceCents: number;
   inStock: boolean;
+  /** null when the item has no photo. */
+  photoUrl: string | null;
 }
 
 /** GET /api/public/businesses/:slug, readable without logging in. */
@@ -245,6 +247,7 @@ export interface ItemTagCount {
 export interface Channel {
   id: number;
   name: string;
+  isOnline?: boolean;
 }
 
 export const DISCOUNT_KINDS = ['PRESET', 'PER_AMOUNT', 'SOLID'] as const;
@@ -375,15 +378,15 @@ export interface ExpenseLineItemInput {
   description: string;
   quantity: number;
   unitCostCents: number;
-  category: string;
-  subcategory: string;
-  manufacturer: string;
-  type: ExpenseLineType;
+  category?: string;
+  subcategory?: string;
+  manufacturer?: string;
+  type?: ExpenseLineType;
 }
 
 export interface ExpenseInput {
   incurredAt: string;
-  currency: CurrencyCode;
+  currency?: CurrencyCode;
   /** Leave blank and the server writes "Item x qty, ..." from the lines. */
   description: string;
   tags: string[];

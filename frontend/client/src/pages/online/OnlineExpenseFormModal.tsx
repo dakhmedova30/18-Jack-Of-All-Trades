@@ -19,7 +19,7 @@ interface OnlineExpenseFormModalProps {
   defaultDate: string;
   /** Tags already used on other expenses, offered in the tag dropdown. */
   knownTags: string[];
-  hideDescriptionCategory?: boolean;
+  context?: 'online' | 'commission' | 'miscellaneous';
   onCancel: () => void;
   onSubmit: (input: OnlineExpenseInput) => Promise<void>;
 }
@@ -30,7 +30,7 @@ export function OnlineExpenseFormModal({
   expense,
   defaultDate,
   knownTags,
-  hideDescriptionCategory = false,
+  context = 'online',
   onCancel,
   onSubmit,
 }: OnlineExpenseFormModalProps) {
@@ -114,7 +114,7 @@ export function OnlineExpenseFormModal({
 
   return (
     <Modal
-      title={isEditing ? 'Modify online expense' : 'Add online expense'}
+      title={`${isEditing ? 'Modify' : 'Add'} ${context} expense`}
       onClose={handleCancel}
       footer={
         <>
@@ -138,31 +138,31 @@ export function OnlineExpenseFormModal({
             id="online-expense-date"
             type="date"
             value={spentOn}
+            aria-invalid={errors.spentOn ? true : undefined}
+            aria-describedby={errors.spentOn ? 'online-expense-date-error' : undefined}
             onChange={(event) => touch(setSpentOn)(event.target.value)}
           />
         </FormRow>
-        {!hideDescriptionCategory && (
-          <>
-            <FormRow label="Description" htmlFor="online-expense-description">
-              <input
-                id="online-expense-description"
-                value={description}
-                maxLength={200}
-                placeholder="e.g. Etsy listing fees"
-                onChange={(event) => touch(setDescription)(event.target.value)}
-              />
-            </FormRow>
-            <FormRow label="Category" htmlFor="online-expense-category">
-              <input
-                id="online-expense-category"
-                value={category}
-                maxLength={60}
-                placeholder="e.g. Shipping"
-                onChange={(event) => touch(setCategory)(event.target.value)}
-              />
-            </FormRow>
-          </>
-        )}
+        <>
+          <FormRow label="Description" htmlFor="online-expense-description">
+            <input
+              id="online-expense-description"
+              value={description}
+              maxLength={200}
+              placeholder="e.g. Etsy listing fees"
+              onChange={(event) => touch(setDescription)(event.target.value)}
+            />
+          </FormRow>
+          <FormRow label="Category" htmlFor="online-expense-category">
+            <input
+              id="online-expense-category"
+              value={category}
+              maxLength={60}
+              placeholder="e.g. Shipping"
+              onChange={(event) => touch(setCategory)(event.target.value)}
+            />
+          </FormRow>
+        </>
         <FormRow label="Currency" htmlFor="online-expense-currency">
           <select
             id="online-expense-currency"
@@ -187,6 +187,8 @@ export function OnlineExpenseFormModal({
             inputMode="decimal"
             value={amount}
             placeholder="0.00"
+            aria-invalid={errors.amount ? true : undefined}
+            aria-describedby={errors.amount ? 'online-expense-amount-error' : undefined}
             onChange={(event) => touch(setAmount)(event.target.value)}
           />
         </FormRow>

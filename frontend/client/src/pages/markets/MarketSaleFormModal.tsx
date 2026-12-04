@@ -29,6 +29,7 @@ export interface SaleTarget {
   miscId: number | null;
   /** The channel the sale is put on, matched by name ignoring case. */
   channelName: string;
+  onlineChannel?: boolean;
   title: string;
   currency: CurrencyCode;
   defaultDate: string;
@@ -166,13 +167,17 @@ export function MarketSaleFormModal({
     if (sale?.channel) return;
     listChannels()
       .then((channels) => {
-        const found = channels.find(
-          (channel) => channel.name.toLowerCase() === target.channelName.toLowerCase(),
+        const found = channels.find((channel) =>
+          target.onlineChannel
+            ? channel.isOnline
+            : channel.name.toLowerCase() === target.channelName.toLowerCase(),
         );
-        setInPersonChannelId((found ?? channels[0])?.id ?? null);
+        setInPersonChannelId((target.onlineChannel ? found : (found ?? channels[0]))?.id ?? null);
+        if (!found && target.onlineChannel)
+          setLoadError('Choose an Online Shop channel in Settings > Preferences.');
       })
       .catch((error: unknown) => setLoadError(getErrorMessage(error)));
-  }, [sale, target.channelName]);
+  }, [sale, target.channelName, target.onlineChannel]);
 
   const itemById = useMemo(() => new Map((items ?? []).map((item) => [item.id, item])), [items]);
   const selectableItems = (items ?? []).filter(
@@ -270,7 +275,11 @@ export function MarketSaleFormModal({
       const itemId = customItem ? null : Number(line.itemId);
       const quantity = Number(line.quantity);
       let unitPriceCents: number | null = null;
-      if (customItem && target.miscId === null)
+      if (
+        customItem &&
+        target.miscId === null &&
+        !sale?.items.some((item) => item.kind === 'ITEM' && item.itemId === null)
+      )
         errors[line.key] = 'One-time items are only available in Miscellaneous';
       else if (customItem && !line.itemName.trim())
         errors[line.key] = 'Enter a name for the one-time item';
@@ -300,7 +309,7 @@ export function MarketSaleFormModal({
     return {
       soldAt,
       channelId: inPersonChannelId,
-      description: '',
+      description: sale?.description ?? '',
       tags: sale?.tags ?? [],
       items: parsed,
       marketId: target.marketId,
@@ -364,6 +373,8 @@ export function MarketSaleFormModal({
             id="market-sale-date"
             type="date"
             value={date}
+            aria-invalid={dateError ? true : undefined}
+            aria-describedby={dateError ? 'market-sale-date-error' : undefined}
             onChange={(event) => {
               setDirty(true);
               setDate(event.target.value);
@@ -403,6 +414,10 @@ export function MarketSaleFormModal({
                 <select
                   id={`market-sale-item-${index}`}
                   value={line.itemId}
+                  aria-invalid={lineErrors[line.key] ? true : undefined}
+                  aria-describedby={
+                    lineErrors[line.key] ? `market-sale-item-${index}-error` : undefined
+                  }
                   onChange={(event) =>
                     updateLine(line.key, { itemId: event.target.value, itemName: '', price: '' })
                   }
@@ -413,7 +428,9 @@ export function MarketSaleFormModal({
                       {entry.name} ({entry.quantity} in stock)
                     </option>
                   ))}
-                  {target.miscId !== null && <option value="custom">One-time item</option>}
+                  {(target.miscId !== null || line.itemId === 'custom') && (
+                    <option value="custom">One-time item</option>
+                  )}
                 </select>
                 {line.itemId === 'custom' && (
                   <input
@@ -421,6 +438,10 @@ export function MarketSaleFormModal({
                     value={line.itemName}
                     maxLength={200}
                     placeholder="One-time item name"
+                    aria-invalid={lineErrors[line.key] ? true : undefined}
+                    aria-describedby={
+                      lineErrors[line.key] ? `market-sale-item-${index}-error` : undefined
+                    }
                     onChange={(event) => updateLine(line.key, { itemName: event.target.value })}
                   />
                 )}
@@ -428,6 +449,10 @@ export function MarketSaleFormModal({
                   aria-label={`Item ${index + 1} quantity`}
                   inputMode="numeric"
                   value={line.quantity}
+                  aria-invalid={lineErrors[line.key] ? true : undefined}
+                  aria-describedby={
+                    lineErrors[line.key] ? `market-sale-item-${index}-error` : undefined
+                  }
                   onChange={(event) => updateLine(line.key, { quantity: event.target.value })}
                 />
               </div>
@@ -437,6 +462,10 @@ export function MarketSaleFormModal({
                   inputMode="decimal"
                   disabled={adjusted}
                   value={adjusted ? '' : line.price}
+                  aria-invalid={lineErrors[line.key] ? true : undefined}
+                  aria-describedby={
+                    lineErrors[line.key] ? `market-sale-item-${index}-error` : undefined
+                  }
                   placeholder={
                     line.itemId === 'custom' && !adjusted
                       ? `Price (${currency})`
@@ -537,6 +566,8 @@ export function MarketSaleFormModal({
             inputMode="decimal"
             value={tip}
             placeholder="0.00"
+            aria-invalid={tipError ? true : undefined}
+            aria-describedby={tipError ? 'market-sale-tip-error' : undefined}
             onChange={(event) => {
               setDirty(true);
               setTip(event.target.value);
