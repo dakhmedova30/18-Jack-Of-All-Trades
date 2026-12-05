@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -121,6 +122,31 @@ class ItemPhotoTest extends PostgresTestBase {
 
         // The owner's photo is untouched.
         mockMvc.perform(get(photoPath(itemId)).cookie(owner)).andExpect(content().bytes(JPEG));
+    }
+
+    @Test
+    void theItemCarriesItsPhotoUrlEverywhereItIsReturned() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int itemId = createItem(cookie);
+        String itemPath = "/api/items/" + itemId;
+        mockMvc.perform(get(itemPath).cookie(cookie)).andExpect(jsonPath("$.photoUrl").value(nullValue()));
+        mockMvc.perform(get("/api/items").cookie(cookie)).andExpect(jsonPath("$.data[0].photoUrl").value(nullValue()));
+
+        String body = mockMvc.perform(put(photoPath(itemId)).cookie(cookie).contentType(MediaType.IMAGE_JPEG).content(JPEG))
+                .andReturn().getResponse().getContentAsString();
+        String photoUrl = JsonPath.read(body, "$.photoUrl");
+
+        // The same URL as the upload gave, from the item, the list and an edit.
+        mockMvc.perform(get(itemPath).cookie(cookie)).andExpect(jsonPath("$.photoUrl").value(photoUrl));
+        mockMvc.perform(get("/api/items").cookie(cookie)).andExpect(jsonPath("$.data[0].photoUrl").value(photoUrl));
+        mockMvc.perform(patch(itemPath).cookie(cookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\": 4}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photoUrl").value(photoUrl));
+
+        mockMvc.perform(delete(photoPath(itemId)).cookie(cookie)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/items").cookie(cookie)).andExpect(jsonPath("$.data[0].photoUrl").value(nullValue()));
     }
 
     @Test

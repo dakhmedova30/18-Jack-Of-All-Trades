@@ -248,6 +248,7 @@ A page customers can read **without logging in**: the business's public details 
   "id": 7, "name": "Flower Print", "quantity": 10, "unitPriceCents": 1200,
   "currency": "CAD", "originalPrice": 12.00, "originalCurrency": "CAD",
   "tags": ["print"], "note": "", "isPublic": false,
+  "photoUrl": "/api/items/7/photo?v=1761750000000",
   "createdAt": "2026-10-19T20:00:00.000Z", "updatedAt": "2026-10-19T20:00:00.000Z"
 }
 
@@ -295,6 +296,7 @@ One photo per item, with the same upload rules as the profile picture (§2). Ite
 | `DELETE` | `/api/items/{id}/photo` | — | `200` `{ "photoUrl": null }`, also when there was no photo | `401`, `404` no item |
 
 - `?v=` changes whenever the photo does, so the image can be cached and a new one still shows right away.
+- Every `Item` (list, get, create, update) has the same `photoUrl`, or `null` when it has no photo. Creating an item never sets one: the app saves the item, then `PUT`s its photo.
 - Deleting the item deletes its photo.
 
 ## 4. Sales: `/api/sales` (US1)

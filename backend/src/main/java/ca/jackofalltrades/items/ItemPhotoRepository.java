@@ -40,6 +40,15 @@ public class ItemPhotoRepository {
                 .optional();
     }
 
+    /** When the item's photo last changed, or null when it has none. The caller has checked the item is theirs. */
+    Instant updatedAt(int itemId) {
+        return jdbcClient.sql("SELECT updated_at FROM item_photos WHERE item_id = :itemId")
+                .param("itemId", itemId)
+                .query((rs, rowNum) -> rs.getObject("updated_at", OffsetDateTime.class).toInstant())
+                .optional()
+                .orElse(null);
+    }
+
     void delete(int itemId, int businessId) {
         jdbcClient.sql("""
                         DELETE FROM item_photos p USING items i
