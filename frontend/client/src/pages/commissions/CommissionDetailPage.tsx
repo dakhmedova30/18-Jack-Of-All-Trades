@@ -11,7 +11,8 @@ import {
 import { listChannels } from '../../api/channels';
 import { bulkDeleteSales, createSale, deleteSale, listSales, updateSale } from '../../api/sales';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { PlusIcon, TrashIcon } from '../../components/icons';
+import { TrashIcon } from '../../components/icons';
+import { Toolbar } from '../../components/Toolbar';
 import { TagList } from '../../components/TagList';
 import { useLoad } from '../../hooks/useLoad';
 import { usePreferences } from '../../hooks/usePreferences';
@@ -52,6 +53,13 @@ export function CommissionDetailPage() {
   const knownTags = [...new Set(expenseRows.flatMap((expense) => expense.tags))];
   const currency = info?.currency ?? 'CAD';
   const error = commission.error ?? sales.error ?? expenses.error;
+  const commissionDetails = info
+    ? [
+        info.contact,
+        info.receivedOn ? `Received ${formatDate(info.receivedOn)}` : '',
+        info.deadline ? `Deadline ${formatDate(info.deadline)}` : '',
+      ].filter(Boolean)
+    : [];
   const commissionChannelId = channels.data?.find(
     (channel) => channel.name.toLowerCase() === 'commission',
   )?.id;
@@ -129,7 +137,7 @@ export function CommissionDetailPage() {
   }
 
   return (
-    <section className="page">
+    <section className="page record-detail-page">
       <div>
         <p>
           <Link to="/sales/commissions">← Commissions</Link>
@@ -137,10 +145,9 @@ export function CommissionDetailPage() {
         <h1>{info?.name ?? 'Commission'}</h1>
         {info && (
           <>
-            <p className="muted">
-              {info.contact ? `${info.contact} · ` : ''}
-              Received {formatDate(info.receivedOn)} · Deadline {formatDate(info.deadline)}
-            </p>
+            {commissionDetails.length > 0 && (
+              <p className="muted">{commissionDetails.join(' · ')}</p>
+            )}
             {info.request && <p>{info.request}</p>}
             <TagList tags={info.tags} />
           </>
@@ -152,26 +159,13 @@ export function CommissionDetailPage() {
         </div>
       )}
 
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button
-            type="button"
-            className="button"
-            disabled={commissionChannelId === undefined}
-            onClick={() => setFormState({ kind: 'sale' })}
-          >
-            Add Sale <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selectedSales.size === 0}
-            onClick={() => setDeleteTarget({ kind: 'sales', ids: [...selectedSales] })}
-          >
-            Bulk Delete Sales{selectedSales.size > 0 && ` (${selectedSales.size})`} <TrashIcon />
-          </button>
-        </div>
-      </div>
+      <Toolbar
+        addLabel="Add Sale"
+        addDisabled={commissionChannelId === undefined}
+        onAdd={() => setFormState({ kind: 'sale' })}
+        selectedCount={selectedSales.size}
+        onDelete={() => setDeleteTarget({ kind: 'sales', ids: [...selectedSales] })}
+      />
       <div className={`table-wrap${sales.loading && sales.data ? ' is-loading' : ''}`}>
         <table className="table">
           <caption>Sales</caption>
@@ -245,12 +239,19 @@ export function CommissionDetailPage() {
                 </td>
               </tr>
             ))}
+            {sales.data && saleRows.length === 0 && (
+              <tr>
+                <td className="table__empty" colSpan={7}>
+                  No commission sales yet
+                </td>
+              </tr>
+            )}
           </tbody>
           {info && (
             <tfoot>
               <tr>
                 <th scope="row" colSpan={5}>
-                  Revenue
+                  Total revenue
                 </th>
                 <td className="numeric">{formatCents(info.revenueCents, currency)}</td>
                 <td />
@@ -267,31 +268,14 @@ export function CommissionDetailPage() {
             </tfoot>
           )}
         </table>
-        {sales.data && saleRows.length === 0 && (
-          <p className="empty-state">No commission sales yet</p>
-        )}
       </div>
 
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button
-            type="button"
-            className="button"
-            onClick={() => setFormState({ kind: 'expense' })}
-          >
-            Add Expense <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selectedExpenses.size === 0}
-            onClick={() => setDeleteTarget({ kind: 'expenses', ids: [...selectedExpenses] })}
-          >
-            Delete selected expenses{selectedExpenses.size > 0 && ` (${selectedExpenses.size})`}{' '}
-            <TrashIcon />
-          </button>
-        </div>
-      </div>
+      <Toolbar
+        addLabel="Add Expense"
+        onAdd={() => setFormState({ kind: 'expense' })}
+        selectedCount={selectedExpenses.size}
+        onDelete={() => setDeleteTarget({ kind: 'expenses', ids: [...selectedExpenses] })}
+      />
       <div className={`table-wrap${expenses.loading && expenses.data ? ' is-loading' : ''}`}>
         <table className="table">
           <caption>Expenses</caption>
@@ -369,12 +353,19 @@ export function CommissionDetailPage() {
                 </td>
               </tr>
             ))}
+            {expenses.data && expenseRows.length === 0 && (
+              <tr>
+                <td className="table__empty" colSpan={9}>
+                  No commission expenses yet
+                </td>
+              </tr>
+            )}
           </tbody>
           {info && (
             <tfoot>
               <tr>
                 <th scope="row" colSpan={7}>
-                  Expenses
+                  Total expenses
                 </th>
                 <td className="numeric">{formatCents(info.expensesCents, currency)}</td>
                 <td />
@@ -389,9 +380,6 @@ export function CommissionDetailPage() {
             </tfoot>
           )}
         </table>
-        {expenses.data && expenseRows.length === 0 && (
-          <p className="empty-state">No commission expenses yet</p>
-        )}
       </div>
 
       {formState?.kind === 'sale' && (

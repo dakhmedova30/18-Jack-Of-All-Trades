@@ -3,7 +3,10 @@ import { MoreIcon, PlusIcon, TrashIcon } from './icons';
 
 interface ToolbarProps {
   search?: ReactNode;
-  onAdd: () => void;
+  onAdd?: () => void;
+  addLabel?: string;
+  addDisabled?: boolean;
+  actionItems?: ReactNode;
   transfer?: ReactNode;
   selectedCount: number;
   onDelete?: () => void;
@@ -16,6 +19,9 @@ interface ToolbarProps {
 export function Toolbar({
   search,
   onAdd,
+  addLabel = 'Add',
+  addDisabled = false,
+  actionItems,
   transfer,
   selectedCount,
   onDelete,
@@ -25,6 +31,7 @@ export function Toolbar({
 }: ToolbarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterPanelId = useId();
+  const hasLayout = Boolean(search || onAdd || actionItems || transfer || filters);
 
   return (
     <div className="toolbar">
@@ -40,54 +47,60 @@ export function Toolbar({
         </div>
       )}
 
-      <div className="toolbar__layout">
-        {search && <div className="toolbar__search">{search}</div>}
+      {hasLayout && (
+        <div className="toolbar__layout">
+          {search && <div className="toolbar__search">{search}</div>}
 
-        <div className="toolbar__actions">
-          {filters && (
-            <button
-              type="button"
-              className={`button button--ghost toolbar__filters-trigger${filtersOpen ? ' is-active' : ''}`}
-              onClick={() => setFiltersOpen((open) => !open)}
-              aria-expanded={filtersOpen}
-              aria-controls={filterPanelId}
-              aria-label={
-                activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : 'Filters'
-              }
-            >
-              Filters
-              {activeFilterCount > 0 && (
-                <span className="toolbar__filter-count">{activeFilterCount}</span>
-              )}
-            </button>
-          )}
-          {transfer && (
-            <details className="toolbar__transfer">
-              <summary
-                className="button button--ghost"
-                aria-label="Import or export CSV"
-                title="Import or export CSV"
+          <div className="toolbar__actions">
+            {filters && (
+              <button
+                type="button"
+                className={`button button--ghost toolbar__filters-trigger${filtersOpen ? ' is-active' : ''}`}
+                onClick={() => setFiltersOpen((open) => !open)}
+                aria-expanded={filtersOpen}
+                aria-controls={filterPanelId}
+                aria-label={
+                  activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : 'Filters'
+                }
               >
-                <span className="toolbar__transfer-label">Import / Export</span>
-                <span className="toolbar__transfer-compact" aria-label="More actions">
-                  <MoreIcon />
-                </span>
-              </summary>
-              <div className="toolbar__transfer-menu">{transfer}</div>
-            </details>
-          )}
-          <button
-            type="button"
-            className="button toolbar__add"
-            onClick={onAdd}
-            aria-label="Add"
-            title="Add"
-          >
-            <span>Add</span>
-            <PlusIcon />
-          </button>
+                Filters
+                {activeFilterCount > 0 && (
+                  <span className="toolbar__filter-count">{activeFilterCount}</span>
+                )}
+              </button>
+            )}
+            {transfer && (
+              <details className="toolbar__transfer">
+                <summary
+                  className="button button--ghost"
+                  aria-label="Import or export CSV"
+                  title="Import or export CSV"
+                >
+                  <span className="toolbar__transfer-label">Import / Export</span>
+                  <span className="toolbar__transfer-compact" aria-label="More actions">
+                    <MoreIcon />
+                  </span>
+                </summary>
+                <div className="toolbar__transfer-menu">{transfer}</div>
+              </details>
+            )}
+            {actionItems}
+            {onAdd && (
+              <button
+                type="button"
+                className="button toolbar__add"
+                onClick={onAdd}
+                aria-label={addLabel}
+                title={addLabel}
+                disabled={addDisabled}
+              >
+                <span>{addLabel}</span>
+                <PlusIcon />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {filters && (
         <div

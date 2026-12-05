@@ -979,6 +979,22 @@ code {
   flex: 0 0 auto;
 }
 
+.online-shop-toolbar .toolbar__actions {
+  flex: 1 1 auto;
+}
+
+.online-shop-toolbar__currency {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.online-shop-toolbar__currency .shared-select {
+  min-width: 5rem;
+}
+
 .toolbar__transfer > summary {
   display: flex;
   align-items: center;
@@ -1027,6 +1043,30 @@ code {
   border-radius: var(--radius);
   background: var(--color-surface);
   box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 14%);
+}
+
+.toolbar__add-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 8rem;
+}
+
+.toolbar__add-menu[hidden] {
+  display: none;
+}
+
+.toolbar__add-menu > button {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.toolbar__add-menu-trigger svg {
+  transition: transform 160ms ease;
+}
+
+.toolbar__transfer[open] > .toolbar__add-menu-trigger svg {
+  transform: rotate(180deg);
 }
 
 .toolbar__filters-trigger.is-active,
@@ -1375,6 +1415,15 @@ code {
     gap: 0.25rem;
   }
 
+  .online-shop-toolbar .toolbar__actions {
+    flex-wrap: wrap;
+  }
+
+  .online-shop-toolbar__currency {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
   .toolbar__add {
     width: 2.5rem;
     padding: 0;
@@ -1606,6 +1655,31 @@ code {
 .table {
   width: 100%;
   border-collapse: collapse;
+}
+
+.table--horizontal-scroll {
+  width: max-content;
+  min-width: 100%;
+}
+
+.table--horizontal-scroll .numeric,
+.table--horizontal-scroll .table__nowrap {
+  white-space: nowrap;
+}
+
+.table td.table__no-matches,
+.table td.table__empty {
+  padding: 1.25rem 0.6rem;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.record-detail-page .table caption {
+  text-align: left;
+}
+
+.online-month-page .table caption {
+  text-align: left;
 }
 
 .table th {
@@ -3928,9 +4002,16 @@ textarea.settings-row__input {
   opacity: 0.6;
 }
 
+.table tfoot th,
 .table tfoot td {
   font-weight: 600;
-  border-top: 2px solid var(--color-border);
+  border-top: 2px solid var(--color-border-chart);
+  border-bottom: 0;
+}
+
+.table tfoot tr + tr > th,
+.table tfoot tr + tr > td {
+  border-top: var(--border-default) var(--color-border);
 }
 
 @media (max-width: 720px) {

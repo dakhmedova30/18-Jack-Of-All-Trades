@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listChannels } from '../../api/channels';
 import {
@@ -9,8 +9,9 @@ import {
 } from '../../api/onlineShop';
 import { createSale } from '../../api/sales';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { PlusIcon, TrashIcon } from '../../components/icons';
+import { ChevronDownIcon, TrashIcon } from '../../components/icons';
 import { Select } from '../../components/Select';
+import { Toolbar } from '../../components/Toolbar';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useLoad } from '../../hooks/useLoad';
 import {
@@ -43,6 +44,34 @@ export function OnlineShopPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [formState, setFormState] = useState<FormState>(null);
   const [deleteMonths, setDeleteMonths] = useState<string[] | null>(null);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const addMenuRef = useRef<HTMLDetailsElement>(null);
+  const addMenuId = useId();
+
+  useEffect(() => {
+    function closeOnOutsideClick(event: PointerEvent) {
+      const menu = addMenuRef.current;
+      if (menu?.open && !menu.contains(event.target as Node)) {
+        menu.open = false;
+        setAddMenuOpen(false);
+      }
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || !addMenuRef.current?.open) return;
+      event.preventDefault();
+      addMenuRef.current.open = false;
+      setAddMenuOpen(false);
+      addMenuRef.current.querySelector('summary')?.focus();
+    }
+
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, []);
 
   const months = data ?? [];
   const today = new Date().toISOString().slice(0, 10);
@@ -96,6 +125,11 @@ export function OnlineShopPage() {
     reloadAll();
   }
 
+  function closeAddMenu() {
+    if (addMenuRef.current) addMenuRef.current.open = false;
+    setAddMenuOpen(false);
+  }
+
   return (
     <section className="page">
       <div>
@@ -115,42 +149,87 @@ export function OnlineShopPage() {
         </p>
       )}
 
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button
-            type="button"
-            className="button"
-            disabled={!channels.data?.some((channel) => channel.isOnline)}
-            onClick={() => setFormState('sale')}
-          >
-            Add Sale <PlusIcon />
-          </button>
-          <button type="button" className="button" onClick={() => setFormState('expense')}>
-            Add Expense <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selected.size === 0}
-            onClick={() => setDeleteMonths([...selected])}
-          >
-            Bulk Delete{selected.size > 0 && ` (${selected.size})`} <TrashIcon />
-          </button>
-        </div>
-        <label className="toolbar__field">
-          Show amounts in{' '}
-          <Select
-            value={currency}
-            onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
-            aria-label="Display currency"
-          >
-            {CURRENCY_CODES.map((code) => (
-              <option key={code} value={code}>
-                {code}
-              </option>
-            ))}
-          </Select>
-        </label>
+      <div className="online-shop-toolbar">
+        <Toolbar
+          selectedCount={selected.size}
+          onDelete={() => setDeleteMonths([...selected])}
+          actionItems={
+            <>
+              <details
+                ref={addMenuRef}
+                className="toolbar__transfer"
+                onToggle={(event) => setAddMenuOpen(event.currentTarget.open)}
+              >
+                <summary
+                  role="button"
+                  className="button toolbar__add toolbar__add-menu-trigger"
+                  aria-label="Add"
+                  aria-controls={addMenuId}
+                  aria-expanded={addMenuOpen}
+                  title="Add"
+                  onKeyDown={(event) => {
+                    if (
+                      (event.key === 'Enter' || event.key === ' ') &&
+                      !event.repeat &&
+                      addMenuRef.current
+                    ) {
+                      event.preventDefault();
+                      addMenuRef.current.open = !addMenuRef.current.open;
+                      setAddMenuOpen(addMenuRef.current.open);
+                    }
+                  }}
+                >
+                  <span>Add</span>
+                  <ChevronDownIcon aria-hidden="true" />
+                </summary>
+                <div
+                  id={addMenuId}
+                  className="toolbar__transfer-menu toolbar__add-menu"
+                  hidden={!addMenuOpen}
+                  role="group"
+                  aria-label="Add"
+                >
+                  <button
+                    type="button"
+                    className="button button--ghost"
+                    disabled={!channels.data?.some((channel) => channel.isOnline)}
+                    onClick={() => {
+                      closeAddMenu();
+                      setFormState('sale');
+                    }}
+                  >
+                    Sale
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--ghost"
+                    onClick={() => {
+                      closeAddMenu();
+                      setFormState('expense');
+                    }}
+                  >
+                    Expense
+                  </button>
+                </div>
+              </details>
+              <label className="online-shop-toolbar__currency">
+                <span>Show amounts in</span>
+                <Select
+                  id="online-shop-display-currency"
+                  value={currency}
+                  onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
+                  aria-label="Display currency"
+                >
+                  {CURRENCY_CODES.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            </>
+          }
+        />
       </div>
 
       {error && (

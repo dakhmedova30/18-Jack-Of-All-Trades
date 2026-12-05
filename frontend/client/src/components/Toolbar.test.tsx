@@ -14,6 +14,23 @@ describe('Toolbar', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
   });
 
+  it('supports custom actions and add labels without requiring filters or transfers', () => {
+    render(
+      <Toolbar
+        onAdd={() => {}}
+        addLabel="Add Sale"
+        addDisabled
+        actionItems={<button type="button">Change currency</button>}
+        selectedCount={0}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Add Sale' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Change currency' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Import / Export')).not.toBeInTheDocument();
+  });
+
   it('toggles the filter panel and reports its expanded state', () => {
     render(
       <Toolbar

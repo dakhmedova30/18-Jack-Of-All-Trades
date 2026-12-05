@@ -11,7 +11,8 @@ import {
 import { listChannels } from '../../api/channels';
 import { bulkDeleteSales, createSale, deleteSale, listSales, updateSale } from '../../api/sales';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { PlusIcon, TrashIcon } from '../../components/icons';
+import { TrashIcon } from '../../components/icons';
+import { Toolbar } from '../../components/Toolbar';
 import { TagList } from '../../components/TagList';
 import { useLoad } from '../../hooks/useLoad';
 import { usePreferences } from '../../hooks/usePreferences';
@@ -122,7 +123,7 @@ export function MiscellaneousDetailPage() {
     expenseRows.length > 0 && expenseRows.every((expense) => selectedExpenses.has(expense.id));
 
   return (
-    <section className="page">
+    <section className="page record-detail-page">
       <div>
         <p>
           <Link to="/sales/misc">← Miscellaneous</Link>
@@ -130,7 +131,7 @@ export function MiscellaneousDetailPage() {
         <h1>{info?.name ?? 'Miscellaneous'}</h1>
         {info && (
           <>
-            <p className="muted">Date {formatDate(info.receivedOn)}</p>
+            {info.receivedOn && <p className="muted">Date {formatDate(info.receivedOn)}</p>}
             <TagList tags={info.tags} />
           </>
         )}
@@ -141,26 +142,13 @@ export function MiscellaneousDetailPage() {
         </div>
       )}
 
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button
-            type="button"
-            className="button"
-            disabled={miscChannelId === undefined}
-            onClick={() => setFormState({ kind: 'sale' })}
-          >
-            Add Sale <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selectedSales.size === 0}
-            onClick={() => setDeleteTarget({ kind: 'sales', ids: [...selectedSales] })}
-          >
-            Bulk Delete Sales{selectedSales.size > 0 && ` (${selectedSales.size})`} <TrashIcon />
-          </button>
-        </div>
-      </div>
+      <Toolbar
+        addLabel="Add Sale"
+        addDisabled={miscChannelId === undefined}
+        onAdd={() => setFormState({ kind: 'sale' })}
+        selectedCount={selectedSales.size}
+        onDelete={() => setDeleteTarget({ kind: 'sales', ids: [...selectedSales] })}
+      />
       <div className={`table-wrap${sales.loading && sales.data ? ' is-loading' : ''}`}>
         <table className="table">
           <caption>Sales and items</caption>
@@ -234,12 +222,19 @@ export function MiscellaneousDetailPage() {
                 </td>
               </tr>
             ))}
+            {sales.data && saleRows.length === 0 && (
+              <tr>
+                <td className="table__empty" colSpan={7}>
+                  No miscellaneous sales yet
+                </td>
+              </tr>
+            )}
           </tbody>
           {info && (
             <tfoot>
               <tr>
                 <th scope="row" colSpan={5}>
-                  Total revenue ({info.salesCount} sales)
+                  Total revenue ({info.salesCount} {info.salesCount === 1 ? 'sale' : 'sales'})
                 </th>
                 <td className="numeric">{formatCents(info.revenueCents, currency)}</td>
                 <td />
@@ -247,31 +242,14 @@ export function MiscellaneousDetailPage() {
             </tfoot>
           )}
         </table>
-        {sales.data && saleRows.length === 0 && (
-          <p className="empty-state">No miscellaneous sales yet</p>
-        )}
       </div>
 
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button
-            type="button"
-            className="button"
-            onClick={() => setFormState({ kind: 'expense' })}
-          >
-            Add Expense <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selectedExpenses.size === 0}
-            onClick={() => setDeleteTarget({ kind: 'expenses', ids: [...selectedExpenses] })}
-          >
-            Bulk Delete Expenses{selectedExpenses.size > 0 && ` (${selectedExpenses.size})`}{' '}
-            <TrashIcon />
-          </button>
-        </div>
-      </div>
+      <Toolbar
+        addLabel="Add Expense"
+        onAdd={() => setFormState({ kind: 'expense' })}
+        selectedCount={selectedExpenses.size}
+        onDelete={() => setDeleteTarget({ kind: 'expenses', ids: [...selectedExpenses] })}
+      />
       <div className={`table-wrap${expenses.loading && expenses.data ? ' is-loading' : ''}`}>
         <table className="table">
           <caption>Expenses</caption>
@@ -349,12 +327,19 @@ export function MiscellaneousDetailPage() {
                 </td>
               </tr>
             ))}
+            {expenses.data && expenseRows.length === 0 && (
+              <tr>
+                <td className="table__empty" colSpan={9}>
+                  No miscellaneous expenses yet
+                </td>
+              </tr>
+            )}
           </tbody>
           {info && (
             <tfoot>
               <tr>
                 <th scope="row" colSpan={7}>
-                  Expenses
+                  Total expenses
                 </th>
                 <td className="numeric">{formatCents(info.expensesCents, currency)}</td>
                 <td />
@@ -369,9 +354,6 @@ export function MiscellaneousDetailPage() {
             </tfoot>
           )}
         </table>
-        {expenses.data && expenseRows.length === 0 && (
-          <p className="empty-state">No miscellaneous expenses yet</p>
-        )}
       </div>
       {formState?.kind === 'sale' && (
         <MarketSaleFormModal
