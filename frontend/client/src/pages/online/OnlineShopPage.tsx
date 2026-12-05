@@ -9,7 +9,7 @@ import {
 } from '../../api/onlineShop';
 import { createSale } from '../../api/sales';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { ChevronDownIcon, TrashIcon } from '../../components/icons';
+import { ChevronDownIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { Select } from '../../components/Select';
 import { Toolbar } from '../../components/Toolbar';
 import { useCurrency } from '../../hooks/useCurrency';
@@ -180,6 +180,7 @@ export function OnlineShopPage() {
                   }}
                 >
                   <span>Add</span>
+                  <PlusIcon className="toolbar__add-menu-plus" aria-hidden="true" />
                   <ChevronDownIcon aria-hidden="true" />
                 </summary>
                 <div
@@ -276,7 +277,7 @@ export function OnlineShopPage() {
                     aria-label={`Select ${formatMonth(entry.month)}`}
                   />
                 </td>
-                <td>
+                <td className="table__nowrap">
                   <Link to={`/sales/online/${entry.month}`}>{formatMonth(entry.month)}</Link>
                 </td>
                 <td className="numeric">{entry.salesCount}</td>

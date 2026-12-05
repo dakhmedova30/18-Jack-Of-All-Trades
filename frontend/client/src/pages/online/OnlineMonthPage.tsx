@@ -194,21 +194,30 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
             />
           </div>
         }
-        addLabel="Add Sale"
-        addDisabled={onlineChannelId === undefined}
-        onAdd={() => setFormState({ kind: 'sale' })}
-        selectedCount={selectedSales.size}
-        onDelete={() => setDeleteTarget({ kind: 'sale', ids: [...selectedSales] })}
+        selectedCount={0}
       />
       {search && <p className="muted">Totals include all entries for the month.</p>}
 
+      <div className="online-month-page__table-header">
+        <h2>
+          Sales
+          {search && sales.data !== undefined && (
+            <span className="muted">, {matchCountLabel(visibleSaleRows.length)}</span>
+          )}
+        </h2>
+        <Toolbar
+          addLabel="Add sale"
+          addDisabled={onlineChannelId === undefined}
+          onAdd={() => setFormState({ kind: 'sale' })}
+          selectedCount={selectedSales.size}
+          onDelete={() => setDeleteTarget({ kind: 'sale', ids: [...selectedSales] })}
+        />
+      </div>
       <div className={`table-wrap${sales.loading && sales.data ? ' is-loading' : ''}`}>
         <table className="table">
-          <caption>
+          <caption className="table__caption--visually-hidden">
             Sales
-            {search && sales.data !== undefined && (
-              <span className="muted">, {matchCountLabel(visibleSaleRows.length)}</span>
-            )}
+            {search && sales.data !== undefined && `, ${matchCountLabel(visibleSaleRows.length)}`}
           </caption>
           <thead>
             <tr>
@@ -260,7 +269,7 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
                   />
                 </td>
                 <td>{sale.id}</td>
-                <td>{formatDate(sale.soldAt)}</td>
+                <td className="table__nowrap">{formatDate(sale.soldAt)}</td>
                 <td className="table__description" title={describeSale(sale)}>
                   {describeSale(sale)}
                 </td>
@@ -309,20 +318,27 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
         )}
       </div>
 
-      <Toolbar
-        addLabel="Add Expense"
-        onAdd={() => setFormState({ kind: 'expense' })}
-        selectedCount={selectedExpenses.size}
-        onDelete={() => setDeleteTarget({ kind: 'expense', ids: [...selectedExpenses] })}
-      />
-
+      <div className="online-month-page__table-header">
+        <h2>
+          Expenses
+          {search && expenses.data !== undefined && (
+            <span className="muted">, {matchCountLabel(visibleExpenseRows.length)}</span>
+          )}
+        </h2>
+        <Toolbar
+          addLabel="Add expense"
+          onAdd={() => setFormState({ kind: 'expense' })}
+          selectedCount={selectedExpenses.size}
+          onDelete={() => setDeleteTarget({ kind: 'expense', ids: [...selectedExpenses] })}
+        />
+      </div>
       <div className={`table-wrap${expenses.loading && expenses.data ? ' is-loading' : ''}`}>
         <table className="table">
-          <caption>
+          <caption className="table__caption--visually-hidden">
             Expenses
-            {search && expenses.data !== undefined && (
-              <span className="muted">, {matchCountLabel(visibleExpenseRows.length)}</span>
-            )}
+            {search &&
+              expenses.data !== undefined &&
+              `, ${matchCountLabel(visibleExpenseRows.length)}`}
           </caption>
           <thead>
             <tr>
@@ -375,7 +391,7 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
                   />
                 </td>
                 <td>{expense.id}</td>
-                <td>{formatDate(expense.spentOn)}</td>
+                <td className="table__nowrap">{formatDate(expense.spentOn)}</td>
                 <td>{expense.description || '—'}</td>
                 <td>{expense.category || '—'}</td>
                 <td>

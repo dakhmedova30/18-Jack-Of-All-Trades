@@ -216,7 +216,7 @@ export function CommissionDetailPage() {
                   />
                 </td>
                 <td>{sale.id}</td>
-                <td>{formatDate(sale.soldAt)}</td>
+                <td className="table__nowrap">{formatDate(sale.soldAt)}</td>
                 <td className="table__description" title={describeSale(sale)}>
                   {describeSale(sale)}
                 </td>
@@ -330,7 +330,7 @@ export function CommissionDetailPage() {
                   />
                 </td>
                 <td>{expense.id}</td>
-                <td>{formatDate(expense.spentOn)}</td>
+                <td className="table__nowrap">{formatDate(expense.spentOn)}</td>
                 <td>{expense.description || <span className="muted">—</span>}</td>
                 <td>{expense.category || <span className="muted">—</span>}</td>
                 <td>

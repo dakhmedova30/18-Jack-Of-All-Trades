@@ -568,7 +568,7 @@ export function ExpensesPage() {
                     />
                   </td>
                   <td>{expense.id}</td>
-                  <td>{formatDate(expense.incurredAt)}</td>
+                  <td className="table__nowrap">{formatDate(expense.incurredAt)}</td>
                   <td className="expense-description">{describeExpenseLines(expense)}</td>
                   <td className="numeric">{formatCents(expense.totalCents, currency)}</td>
                   <td>

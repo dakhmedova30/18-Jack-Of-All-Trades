@@ -1,16 +1,66 @@
-import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { NotificationsProvider } from '../hooks/useNotifications';
 import { ClosedSidebar } from './ClosedSidebar';
 import { Sidebar } from './Sidebar';
 
 export function AppLayout() {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => !window.matchMedia('(max-width: 720px)').matches,
+  );
+  const sidebarRailRef = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const mobileQuery = window.matchMedia('(max-width: 720px)');
+    function closeOnMobile(event: MediaQueryListEvent) {
+      if (event.matches) setSidebarOpen(false);
+    }
+
+    mobileQuery.addEventListener('change', closeOnMobile);
+    return () => mobileQuery.removeEventListener('change', closeOnMobile);
+  }, []);
+
+  useEffect(() => {
+    if (!sidebarOpen || !window.matchMedia('(max-width: 720px)').matches) return;
+
+    function closeOnOutsidePointer(event: PointerEvent) {
+      if (!sidebarRailRef.current?.contains(event.target as Node)) {
+        setSidebarOpen(false);
+      }
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setSidebarOpen(false);
+    }
+
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 720px)').matches) setSidebarOpen(false);
+  }, [pathname]);
 
   return (
     <NotificationsProvider>
       <div className={`app${sidebarOpen ? '' : ' app--sidebar-hidden'}`}>
-        <div className={`sidebar-rail${sidebarOpen ? '' : ' sidebar-rail--closed'}`}>
+        {sidebarOpen && (
+          <button
+            type="button"
+            className="sidebar-backdrop"
+            aria-label="Close navigation"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+        <div
+          ref={sidebarRailRef}
+          className={`sidebar-rail${sidebarOpen ? '' : ' sidebar-rail--closed'}`}
+        >
           <div
             className={`sidebar-view sidebar-view--open${sidebarOpen ? '' : ' sidebar-view--inactive'}`}
             aria-hidden={!sidebarOpen}

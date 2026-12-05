@@ -221,7 +221,7 @@ export function MarketDetailPage() {
                 </td>
                 <td>{index + 1}</td>
                 <td>{sale.id}</td>
-                <td>{formatDate(sale.soldAt)}</td>
+                <td className="table__nowrap">{formatDate(sale.soldAt)}</td>
                 <td className="table__description" title={describeSale(sale)}>
                   {describeSale(sale)}
                 </td>
@@ -313,7 +313,7 @@ export function MarketDetailPage() {
                   }}
                 >
                   <td>{sale.id}</td>
-                  <td>{formatDate(sale.soldAt)}</td>
+                  <td className="table__nowrap">{formatDate(sale.soldAt)}</td>
                   <td className="numeric">{formatCents(saleTotal(sale), sale.originalCurrency)}</td>
                   <td className="table__action">
                     <button

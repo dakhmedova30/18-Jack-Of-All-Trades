@@ -6,6 +6,7 @@ import { SIDEBAR_NAV_ITEMS } from './sidebarNavItems';
 interface SidebarNavProps {
   /** The collapsed rail: icons only, and no drop-downs. */
   compact?: boolean;
+  onNavigate?: () => void;
 }
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -18,7 +19,7 @@ function itemsContaining(pathname: string): string[] {
   ).map((item) => item.to);
 }
 
-export function SidebarNav({ compact = false }: SidebarNavProps) {
+export function SidebarNav({ compact = false, onNavigate }: SidebarNavProps) {
   const { pathname } = useLocation();
   // The sidebar stays mounted between pages, so open the drop-down holding the current page
   // whenever the page changes (e.g. from a card on Analytics); the arrow toggles it after that.
@@ -48,6 +49,7 @@ export function SidebarNav({ compact = false }: SidebarNavProps) {
           <NavLink
             to={to}
             end={end}
+            onClick={onNavigate}
             title={compact ? label : undefined}
             aria-label={compact ? label : undefined}
             // On one of its sub-pages the item stays highlighted, but only marks the section
@@ -84,6 +86,7 @@ export function SidebarNav({ compact = false }: SidebarNavProps) {
                     key={child.to}
                     to={child.to}
                     aria-label={child.ariaLabel}
+                    onClick={onNavigate}
                     className={({ isActive }) => `sidebar__sublink${isActive ? ' is-active' : ''}`}
                   >
                     {child.label}

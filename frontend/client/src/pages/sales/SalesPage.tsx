@@ -293,7 +293,7 @@ export function SalesPage() {
                   />
                 </td>
                 <td>{sale.id}</td>
-                <td>{formatDate(sale.soldAt)}</td>
+                <td className="table__nowrap">{formatDate(sale.soldAt)}</td>
                 <td className="table__description" title={sale.description}>
                   {sale.description || <span className="muted">—</span>}
                 </td>
