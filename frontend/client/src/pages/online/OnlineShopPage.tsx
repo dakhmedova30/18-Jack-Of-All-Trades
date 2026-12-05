@@ -133,7 +133,7 @@ export function OnlineShopPage() {
               <button
                 ref={addMenuTriggerRef}
                 type="button"
-                className="button toolbar__add toolbar__add-menu-trigger"
+                className="button toolbar__add toolbar__add--menu toolbar__add-menu-trigger"
                 aria-expanded={addMenuOpen}
                 aria-label="Add"
                 aria-controls={addMenuId}

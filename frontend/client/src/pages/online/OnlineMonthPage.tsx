@@ -11,6 +11,7 @@ import {
 } from '../../api/onlineShop';
 import { bulkDeleteSales, createSale, deleteSale, listSales, updateSale } from '../../api/sales';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { DetailTableSection } from '../../components/DetailTableSection';
 import { TrashIcon } from '../../components/icons';
 import { Toolbar } from '../../components/Toolbar';
 import { TagList } from '../../components/TagList';
@@ -160,6 +161,14 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
   const allExpensesSelected =
     visibleExpenseRows.length > 0 &&
     visibleExpenseRows.every((expense) => selectedExpenses.has(expense.id));
+  const salesCaption =
+    search && sales.data !== undefined
+      ? `Sales, ${matchCountLabel(visibleSaleRows.length)}`
+      : 'Sales';
+  const expensesCaption =
+    search && expenses.data !== undefined
+      ? `Expenses, ${matchCountLabel(visibleExpenseRows.length)}`
+      : 'Expenses';
 
   return (
     <section className="page online-month-page">
@@ -198,27 +207,47 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
       />
       {search && <p className="muted">Totals include all entries for the month.</p>}
 
-      <div className="online-month-page__table-header">
-        <h2>
-          Sales
-          {search && sales.data !== undefined && (
-            <span className="muted">, {matchCountLabel(visibleSaleRows.length)}</span>
-          )}
-        </h2>
-        <Toolbar
-          addLabel="Add sale"
-          addDisabled={onlineChannelId === undefined}
-          onAdd={() => setFormState({ kind: 'sale' })}
-          selectedCount={selectedSales.size}
-          onDelete={() => setDeleteTarget({ kind: 'sale', ids: [...selectedSales] })}
-        />
-      </div>
-      <div className={`table-wrap${sales.loading && sales.data ? ' is-loading' : ''}`}>
-        <table className="table">
-          <caption className="table__caption--visually-hidden">
+      <DetailTableSection
+        title={
+          <>
             Sales
-            {search && sales.data !== undefined && `, ${matchCountLabel(visibleSaleRows.length)}`}
-          </caption>
+            {search && sales.data !== undefined && (
+              <span className="muted">, {matchCountLabel(visibleSaleRows.length)}</span>
+            )}
+          </>
+        }
+        caption={salesCaption}
+        addLabel="Add sale"
+        addDisabled={onlineChannelId === undefined}
+        onAdd={() => setFormState({ kind: 'sale' })}
+        selectionToolbar={
+          <Toolbar
+            selectedCount={selectedSales.size}
+            onDelete={() => setDeleteTarget({ kind: 'sale', ids: [...selectedSales] })}
+          />
+        }
+        loading={sales.loading && Boolean(sales.data)}
+        emptyMessage={
+          noSaleMatches
+            ? 'No matches'
+            : !search && sales.data && saleRows.length === 0
+              ? 'No online sales this month'
+              : undefined
+        }
+        totals={
+          info && !noSaleMatches
+            ? [
+                {
+                  label: `Total revenue (${info.salesCount} ${info.salesCount === 1 ? 'sale' : 'sales'})`,
+                  amount: formatCents(info.revenueCents, info.currency),
+                },
+              ]
+            : []
+        }
+        totalsLabel="Sales totals"
+      >
+        <table className="table">
+          <caption className="table__caption--visually-hidden">{salesCaption}</caption>
           <thead>
             <tr>
               <th className="table__check">
@@ -293,53 +322,55 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
                 </td>
               </tr>
             ))}
-            {noSaleMatches && (
-              <tr>
-                <td className="table__no-matches" colSpan={8}>
-                  No matches
-                </td>
-              </tr>
-            )}
           </tbody>
-          {info && !noSaleMatches && (
-            <tfoot>
-              <tr>
-                <th scope="row" colSpan={6}>
-                  Total revenue ({info.salesCount} {info.salesCount === 1 ? 'sale' : 'sales'})
-                </th>
-                <td className="numeric">{formatCents(info.revenueCents, info.currency)}</td>
-                <td />
-              </tr>
-            </tfoot>
-          )}
         </table>
-        {!search && sales.data && saleRows.length === 0 && (
-          <p className="empty-state">No online sales this month</p>
-        )}
-      </div>
+      </DetailTableSection>
 
-      <div className="online-month-page__table-header">
-        <h2>
-          Expenses
-          {search && expenses.data !== undefined && (
-            <span className="muted">, {matchCountLabel(visibleExpenseRows.length)}</span>
-          )}
-        </h2>
-        <Toolbar
-          addLabel="Add expense"
-          onAdd={() => setFormState({ kind: 'expense' })}
-          selectedCount={selectedExpenses.size}
-          onDelete={() => setDeleteTarget({ kind: 'expense', ids: [...selectedExpenses] })}
-        />
-      </div>
-      <div className={`table-wrap${expenses.loading && expenses.data ? ' is-loading' : ''}`}>
-        <table className="table">
-          <caption className="table__caption--visually-hidden">
+      <DetailTableSection
+        title={
+          <>
             Expenses
-            {search &&
-              expenses.data !== undefined &&
-              `, ${matchCountLabel(visibleExpenseRows.length)}`}
-          </caption>
+            {search && expenses.data !== undefined && (
+              <span className="muted">, {matchCountLabel(visibleExpenseRows.length)}</span>
+            )}
+          </>
+        }
+        caption={expensesCaption}
+        addLabel="Add expense"
+        onAdd={() => setFormState({ kind: 'expense' })}
+        selectionToolbar={
+          <Toolbar
+            selectedCount={selectedExpenses.size}
+            onDelete={() => setDeleteTarget({ kind: 'expense', ids: [...selectedExpenses] })}
+          />
+        }
+        loading={expenses.loading && Boolean(expenses.data)}
+        emptyMessage={
+          noExpenseMatches
+            ? 'No matches'
+            : !search && expenses.data && expenseRows.length === 0
+              ? 'No online expenses this month'
+              : undefined
+        }
+        totals={
+          info
+            ? [
+                ...(!noExpenseMatches
+                  ? [
+                      {
+                        label: 'Total expenses',
+                        amount: formatCents(info.expensesCents, info.currency),
+                      },
+                    ]
+                  : []),
+                { label: 'Profit', amount: formatCents(info.profitCents, info.currency) },
+              ]
+            : []
+        }
+        totalsLabel="Expenses totals"
+      >
+        <table className="table">
+          <caption className="table__caption--visually-hidden">{expensesCaption}</caption>
           <thead>
             <tr>
               <th className="table__check">
@@ -414,39 +445,9 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
                 </td>
               </tr>
             ))}
-            {noExpenseMatches && (
-              <tr>
-                <td className="table__no-matches" colSpan={9}>
-                  No matches
-                </td>
-              </tr>
-            )}
           </tbody>
-          {info && (
-            <tfoot>
-              {!noExpenseMatches && (
-                <tr>
-                  <th scope="row" colSpan={7}>
-                    Total expenses
-                  </th>
-                  <td className="numeric">{formatCents(info.expensesCents, info.currency)}</td>
-                  <td />
-                </tr>
-              )}
-              <tr>
-                <th scope="row" colSpan={7}>
-                  Profit
-                </th>
-                <td className="numeric">{formatCents(info.profitCents, info.currency)}</td>
-                <td />
-              </tr>
-            </tfoot>
-          )}
         </table>
-        {!search && expenses.data && expenseRows.length === 0 && (
-          <p className="empty-state">No online expenses this month</p>
-        )}
-      </div>
+      </DetailTableSection>
 
       {formState?.kind === 'sale' && (
         <MarketSaleFormModal

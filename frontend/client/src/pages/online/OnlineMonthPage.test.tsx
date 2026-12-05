@@ -147,14 +147,14 @@ describe('OnlineMonthPage', () => {
     expect(screen.getByRole('table', { name: /Expenses/ })).toHaveAccessibleName(
       'Expenses, 0 matches',
     );
-    expect(screen.getByText('No matches')).toBeInTheDocument();
+    expect(screen.getAllByText('No matches')).toHaveLength(1);
     expect(
-      within(screen.getByRole('table', { name: /Expenses/ }))
-        .getByText('No matches')
-        .closest('tbody'),
-    ).toBeInTheDocument();
+      screen.getAllByText('No matches').every((message) => message.closest('.table-wrap') === null),
+    ).toBe(true);
     expect(screen.getByText('Totals include all entries for the month.')).toBeInTheDocument();
-    expect(screen.getByText('Total revenue (2 sales)')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Sales totals' })).toHaveTextContent(
+      'Total revenue (2 sales)',
+    );
     expect(screen.queryByText('Total expenses')).toBeNull();
     expect(screen.getByText('Profit')).toBeInTheDocument();
     expect(screen.getByText(formatCents(8500, 'CAD'))).toBeInTheDocument();

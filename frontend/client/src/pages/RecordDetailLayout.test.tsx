@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -125,7 +126,7 @@ describe('record detail table layout', () => {
     vi.mocked(getMarket).mockResolvedValue(market);
   });
 
-  it('keeps commission totals and tips below in-table empty messages', async () => {
+  it('keeps commission totals visible after empty messages outside the scrollable tables', async () => {
     const { container } = renderAt(
       '/sales/commissions/1',
       '/sales/commissions/:commissionId',
@@ -134,40 +135,68 @@ describe('record detail table layout', () => {
 
     const salesTable = await screen.findByRole('table', { name: 'Sales' });
     const expensesTable = screen.getByRole('table', { name: 'Expenses' });
-    expect(salesTable.querySelector('tbody')?.textContent).toBe('No commission sales yet');
-    expect(within(salesTable).getByText('Total revenue')).toBeInTheDocument();
-    expect(within(salesTable).getByText('Tips')).toBeInTheDocument();
-    expect(expensesTable.querySelector('tbody')?.textContent).toBe('No commission expenses yet');
-    expect(within(expensesTable).getByText('Total expenses')).toBeInTheDocument();
-    expect(within(expensesTable).getByText('Profit')).toBeInTheDocument();
+    expect(salesTable.querySelector('tbody')?.textContent).toBe('');
+    expect(screen.getByText('No commission sales yet').closest('.table-wrap')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Sales totals' })).toHaveTextContent(
+      'Total revenue',
+    );
+    expect(screen.getByRole('group', { name: 'Sales totals' })).toHaveTextContent('Tips');
+    expect(expensesTable.querySelector('tbody')?.textContent).toBe('');
+    expect(screen.getByText('No commission expenses yet').closest('.table-wrap')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Expenses totals' })).toHaveTextContent(
+      'Total expenses',
+    );
+    expect(screen.getByRole('group', { name: 'Expenses totals' })).toHaveTextContent('Profit');
     expect(screen.queryByText(/Received|Deadline/)).toBeNull();
     expect(container.querySelector('.record-detail-page .table caption')).toBeInTheDocument();
   });
 
-  it('keeps miscellaneous totals below empty messages and hides an absent date', async () => {
+  it('keeps miscellaneous totals visible below empty messages and hides absent details', async () => {
     renderAt('/sales/misc/2', '/sales/misc/:miscId', <MiscellaneousDetailPage />);
 
     const salesTable = await screen.findByRole('table', { name: 'Sales and items' });
     const expensesTable = screen.getByRole('table', { name: 'Expenses' });
-    expect(salesTable.querySelector('tbody')?.textContent).toBe('No miscellaneous sales yet');
-    expect(within(salesTable).getByText(/Total revenue/)).toBeInTheDocument();
-    expect(expensesTable.querySelector('tbody')?.textContent).toBe('No miscellaneous expenses yet');
-    expect(within(expensesTable).getByText('Total expenses')).toBeInTheDocument();
-    expect(within(expensesTable).getByText('Profit')).toBeInTheDocument();
+    expect(salesTable.querySelector('tbody')?.textContent).toBe('');
+    expect(screen.getByText('No miscellaneous sales yet').closest('.table-wrap')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Sales and items totals' })).toHaveTextContent(
+      'Total revenue',
+    );
+    expect(expensesTable.querySelector('tbody')?.textContent).toBe('');
+    expect(screen.getByText('No miscellaneous expenses yet').closest('.table-wrap')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Expenses totals' })).toHaveTextContent(
+      'Total expenses',
+    );
+    expect(screen.getByRole('group', { name: 'Expenses totals' })).toHaveTextContent('Profit');
     expect(screen.queryByText(/^Date /)).toBeNull();
   });
 
-  it('shows market empty messages above all totals without an empty date line', async () => {
+  it('shows market empty messages before all totals without an empty date line', async () => {
     renderAt('/sales/in-person/3', '/sales/in-person/:marketId', <MarketDetailPage />);
 
     const salesTable = await screen.findByRole('table', { name: 'Sales' });
-    expect(salesTable.querySelector('tbody')?.textContent).toBe(
-      'No sales recorded for this market yet',
-    );
+    expect(salesTable.querySelector('tbody')?.textContent).toBe('');
+    expect(
+      screen.getByText('No sales recorded for this market yet').closest('.table-wrap'),
+    ).toBeNull();
     for (const label of ['Tips', 'Total revenue', 'Total expenses (table fee + extra)', 'Profit']) {
-      expect(within(salesTable).getByText(label)).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Sales totals' })).toHaveTextContent(label);
     }
     expect(screen.queryByText('—')).toBeNull();
     expect(salesTable.closest('.record-detail-page')).not.toBeNull();
+  });
+
+  it('offers Sale and Tip in one accessible market Add menu', async () => {
+    const user = userEvent.setup();
+    vi.mocked(listChannels).mockResolvedValue([{ id: 8, name: 'In person', isOnline: false }]);
+    renderAt('/sales/in-person/3', '/sales/in-person/:marketId', <MarketDetailPage />);
+
+    const trigger = await screen.findByRole('button', { name: 'Add sale or tip' });
+    await user.click(trigger);
+    expect(screen.getByRole('menuitem', { name: 'Sale' })).toBeEnabled();
+    expect(screen.getByRole('menuitem', { name: 'Tip' })).toBeEnabled();
+    await user.click(screen.getByRole('menuitem', { name: 'Tip' }));
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('dialog', { name: 'Add tip' })).toBeInTheDocument();
   });
 });

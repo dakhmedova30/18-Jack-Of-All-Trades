@@ -4,7 +4,8 @@ import { listChannels } from '../../api/channels';
 import { getMarket } from '../../api/markets';
 import { bulkDeleteSales, createSale, deleteSale, listSales, updateSale } from '../../api/sales';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { PlusIcon, TrashIcon } from '../../components/icons';
+import { DetailTableSection } from '../../components/DetailTableSection';
+import { TrashIcon } from '../../components/icons';
 import { Toolbar } from '../../components/Toolbar';
 import { useLoad } from '../../hooks/useLoad';
 import { usePreferences } from '../../hooks/usePreferences';
@@ -138,43 +139,51 @@ export function MarketDetailPage() {
         )}
       </div>
 
-      <Toolbar
-        selectedCount={selected.size}
-        onDelete={() => setDeleteTarget({ kind: 'bulk', ids: [...selected] })}
-        actionItems={
-          <>
-            <button
-              type="button"
-              className="button toolbar__add"
-              disabled={!info}
-              onClick={() => setFormState({ kind: 'sale' })}
-              aria-label="Add Sale"
-              title="Add Sale"
-            >
-              <span>Add Sale</span>
-              <PlusIcon />
-            </button>
-            <button
-              type="button"
-              className="button button--secondary"
-              disabled={!info || channelId === undefined}
-              onClick={() => setFormState({ kind: 'tip' })}
-            >
-              Add tip <PlusIcon />
-            </button>
-          </>
-        }
-      />
-
       {error && (
         <div className="banner banner--error" role="alert">
           {error}
         </div>
       )}
 
-      <div className={`table-wrap${sales.loading && sales.data ? ' is-loading' : ''}`}>
+      <DetailTableSection
+        title="Sales"
+        caption="Sales"
+        addDisabled={!info}
+        addMenuLabel="Add sale or tip"
+        addActions={[
+          { label: 'Sale', onSelect: () => setFormState({ kind: 'sale' }), disabled: !info },
+          {
+            label: 'Tip',
+            onSelect: () => setFormState({ kind: 'tip' }),
+            disabled: !info || channelId === undefined,
+          },
+        ]}
+        selectionToolbar={
+          <Toolbar
+            selectedCount={selected.size}
+            onDelete={() => setDeleteTarget({ kind: 'bulk', ids: [...selected] })}
+          />
+        }
+        loading={sales.loading && Boolean(sales.data)}
+        emptyMessage={
+          sales.data && saleRows.length === 0 ? 'No sales recorded for this market yet' : undefined
+        }
+        totals={
+          info
+            ? [
+                { label: 'Tips', amount: formatCents(info.tipsCents, currency) },
+                { label: 'Total revenue', amount: formatCents(info.revenueCents, currency) },
+                {
+                  label: 'Total expenses (table fee + extra)',
+                  amount: formatCents(info.expensesCents, currency),
+                },
+                { label: 'Profit', amount: formatCents(info.profitCents, currency) },
+              ]
+            : []
+        }
+      >
         <table className="table">
-          <caption>Sales</caption>
+          <caption className="table__caption--visually-hidden">Sales</caption>
           <thead>
             <tr>
               <th className="table__check">
@@ -241,53 +250,14 @@ export function MarketDetailPage() {
                 </td>
               </tr>
             ))}
-            {sales.data && saleRows.length === 0 && (
-              <tr>
-                <td className="table__empty" colSpan={7}>
-                  No sales recorded for this market yet
-                </td>
-              </tr>
-            )}
           </tbody>
-          {info && (
-            <tfoot>
-              <tr>
-                <th scope="row" colSpan={5}>
-                  Tips
-                </th>
-                <td className="numeric">{formatCents(info.tipsCents, currency)}</td>
-                <td />
-              </tr>
-              <tr>
-                <th scope="row" colSpan={5}>
-                  Total revenue
-                </th>
-                <td className="numeric">{formatCents(info.revenueCents, currency)}</td>
-                <td />
-              </tr>
-              <tr>
-                <th scope="row" colSpan={5}>
-                  Total expenses (table fee + extra)
-                </th>
-                <td className="numeric">{formatCents(info.expensesCents, currency)}</td>
-                <td />
-              </tr>
-              <tr>
-                <th scope="row" colSpan={5}>
-                  Profit
-                </th>
-                <td className="numeric">{formatCents(info.profitCents, currency)}</td>
-                <td />
-              </tr>
-            </tfoot>
-          )}
         </table>
-      </div>
+      </DetailTableSection>
 
       {tipRows.length > 0 && (
-        <div className="table-wrap">
+        <DetailTableSection title="Tip entries" caption="Tip entries">
           <table className="table">
-            <caption>Tip entries</caption>
+            <caption className="table__caption--visually-hidden">Tip entries</caption>
             <thead>
               <tr>
                 <th>ID</th>
@@ -332,7 +302,7 @@ export function MarketDetailPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </DetailTableSection>
       )}
 
       {info && formState?.kind === 'sale' && (
