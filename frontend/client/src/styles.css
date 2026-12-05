@@ -381,7 +381,9 @@ code {
 .app {
   display: grid;
   grid-template-columns: var(--sidebar-width) 1fr;
-  height: 100vh;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  height: 100dvh;
   transition: grid-template-columns 220ms ease;
 }
 
@@ -394,6 +396,7 @@ code {
 
 .sidebar-rail {
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
 }
@@ -401,6 +404,8 @@ code {
 .sidebar-view {
   grid-area: 1 / 1;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   transition:
     transform 220ms ease,
     visibility 0s;
@@ -427,6 +432,8 @@ code {
   gap: 2rem;
   font-family: var(--font-header);
   height: 100%;
+  min-height: 0;
+  overflow-y: auto;
   /* Above sticky table headers (1), below the modal backdrop (10). */
   z-index: 5;
 }
@@ -861,7 +868,10 @@ code {
 /* ---------- Content area ---------- */
 
 .content {
+  /* Keep absolutely positioned descendants inside the content scrollport. */
+  position: relative;
   min-width: 0;
+  min-height: 0;
   height: 100%;
   overflow-y: scroll;
   display: flex;
@@ -4207,6 +4217,7 @@ textarea.settings-row__input {
   .app,
   .app--sidebar-hidden {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   /* Sidebar becomes a top bar. The inactive view is taken out of flow and
@@ -4214,6 +4225,7 @@ textarea.settings-row__input {
   .sidebar-rail {
     position: relative;
     width: 100%;
+    max-height: 60dvh;
     overflow: hidden;
   }
 
@@ -4234,8 +4246,9 @@ textarea.settings-row__input {
     align-items: center;
     gap: 1rem;
     padding: 0.75rem 1rem;
-    overflow-x: auto;
     height: fit-content;
+    max-height: 60dvh;
+    overflow: auto;
   }
 
   .sidebar__header-actions {
