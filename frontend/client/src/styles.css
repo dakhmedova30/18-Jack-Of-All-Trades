@@ -2870,9 +2870,14 @@ code {
 }
 
 /* Links to the deeper Analytics pages, under the header. */
+.analytics-sections-container {
+  container-name: analytics-sections;
+  container-type: inline-size;
+}
+
 .analytics-sections {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -2880,7 +2885,7 @@ code {
   display: flex;
   align-items: center;
   gap: 1rem;
-  padding: 1.25rem;
+  padding: 0.75rem 1rem;
   border: var(--border-default) var(--color-border);
   border-radius: 12px;
   background: var(--color-surface);
@@ -2904,6 +2909,10 @@ code {
   color: var(--color-accent);
 }
 
+.analytics-section-link__content {
+  min-width: 0;
+}
+
 .analytics-section-link__title {
   display: block;
   font-family: var(--font-header);
@@ -2914,6 +2923,16 @@ code {
 .analytics-section-link__text {
   display: block;
   color: var(--color-muted);
+}
+
+@container analytics-sections (min-width: 50rem) {
+  .analytics-sections {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .analytics-section-link {
+    padding: 1.25rem;
+  }
 }
 
 .analytics-stats {
@@ -4348,8 +4367,7 @@ textarea.settings-row__input {
     align-self: flex-start;
   }
 
-  .analytics-stats,
-  .analytics-sections {
+  .analytics-stats {
     grid-template-columns: 1fr;
   }
 }

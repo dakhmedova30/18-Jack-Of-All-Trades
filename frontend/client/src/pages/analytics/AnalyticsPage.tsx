@@ -51,17 +51,19 @@ function AnalyticsHeader({ actions }: { actions?: ReactNode }) {
         </div>
         {actions && <div className="analytics-header__actions">{actions}</div>}
       </div>
-      <nav className="analytics-sections" aria-label="Deeper analytics">
-        {ANALYTICS_SECTIONS.map(({ to, title, description, icon: SectionIcon }) => (
-          <Link key={to} to={to} className="analytics-section-link">
-            <SectionIcon />
-            <span>
-              <span className="analytics-section-link__title">{title}</span>
-              <span className="analytics-section-link__text">{description}</span>
-            </span>
-          </Link>
-        ))}
-      </nav>
+      <div className="analytics-sections-container">
+        <nav className="analytics-sections" aria-label="Deeper analytics">
+          {ANALYTICS_SECTIONS.map(({ to, title, description, icon: SectionIcon }) => (
+            <Link key={to} to={to} className="analytics-section-link">
+              <SectionIcon />
+              <span className="analytics-section-link__content">
+                <span className="analytics-section-link__title">{title}</span>
+                <span className="analytics-section-link__text">{description}</span>
+              </span>
+            </Link>
+          ))}
+        </nav>
+      </div>
     </>
   );
 }
