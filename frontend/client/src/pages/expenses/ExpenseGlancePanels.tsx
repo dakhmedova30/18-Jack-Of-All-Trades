@@ -1,7 +1,9 @@
+import { DateRangeText } from '../../components/DateRangeText';
 import { SummaryPanel } from '../../components/SummaryPanel';
 import { useCurrency } from '../../hooks/useCurrency';
 import { usePreferences } from '../../hooks/usePreferences';
-import type { ExpenseMonthBreakdown } from '../../types';
+import type { DateRange, ExpenseMonthBreakdown } from '../../types';
+import { daysBetween, daysCovered, formatDateRangeText, type DateFormat } from '../../utils/date';
 import { formatCents } from '../../utils/money';
 
 export interface ExpenseGlancePanelsProps {
@@ -9,68 +11,105 @@ export interface ExpenseGlancePanelsProps {
   error?: string;
   loading: boolean;
   reload: () => void;
+  /** The period asked for, shown until its figures arrive. */
+  period?: DateRange;
+  /** Today (UTC, "YYYY-MM-DD"), to tell a period still under way from a finished one. */
+  today?: string;
 }
 
-/** "November" for the month starting at `periodStart`, or the one `offset` months from it. */
-function monthOf(periodStart: string, offset = 0): string {
-  const start = new Date(periodStart);
-  const month = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + offset, 1));
-  return month.toLocaleDateString('en-CA', { month: 'long', timeZone: 'UTC' });
+/** "the day before" or "the 91 days before": the period the server compared with. */
+function earlierPeriod(data: ExpenseMonthBreakdown): string {
+  const days = daysBetween(data.previousPeriodStart.slice(0, 10), data.periodStart.slice(0, 10));
+  return days === 1 ? 'the day before' : `the ${days} days before`;
 }
 
 /**
- * How this month's spending so far compares with all of last month. Only an overshoot gets a
- * percentage: part of a month being under a whole one isn't saving anything yet.
+ * How the period's spending compares with the same number of days just before it. While the
+ * period is still under way, only an overshoot gets a percentage: part of a period being under a
+ * whole one isn't saving anything yet.
  */
-function comparison(data: ExpenseMonthBreakdown, money: (cents: number) => string): string {
-  const lastMonth = monthOf(data.periodStart, -1);
+function comparison(
+  data: ExpenseMonthBreakdown,
+  money: (cents: number) => string,
+  today: string | undefined,
+): string {
+  const earlier = earlierPeriod(data);
   const { totalCents, previousTotalCents } = data;
+  const underway = today !== undefined && daysCovered(data.periodStart, data.periodEnd).to >= today;
   if (previousTotalCents === 0) {
-    return totalCents === 0 ? 'No expenses yet' : `None in ${lastMonth}`;
+    return totalCents === 0 ? 'No expenses in this period' : `None in ${earlier}`;
   }
+  if (totalCents === previousTotalCents) return `The same as ${earlier}`;
+  const percent = Math.max(
+    1,
+    Math.round((Math.abs(totalCents - previousTotalCents) / previousTotalCents) * 100),
+  );
   if (totalCents > previousTotalCents) {
-    const percent = Math.max(
-      1,
-      Math.round(((totalCents - previousTotalCents) / previousTotalCents) * 100),
-    );
-    return `Already ${percent}% more than ${lastMonth}`;
+    return `${underway ? 'Already ' : ''}${percent}% more than ${earlier}`;
   }
-  return `${money(previousTotalCents)} in all of ${lastMonth}`;
+  return underway
+    ? `${money(previousTotalCents)} in ${earlier}`
+    : `${percent}% less than ${earlier}`;
+}
+
+/** Hover text naming the period compared with: "Jun 2 – Aug 31, 2026: 300.00 CAD". */
+function comparedWith(
+  data: ExpenseMonthBreakdown,
+  money: (cents: number) => string,
+  format: DateFormat,
+): string {
+  const { from, to } = daysCovered(data.previousPeriodStart, data.periodStart);
+  return `Compared with ${formatDateRangeText(from, to, format)}: ${money(data.previousTotalCents)}`;
 }
 
 /**
- * This month's spending so far against last month's, and its largest expense, as two panels
- * (like Sales Analytics' month at a glance). They share the month breakdown request.
+ * The period's spending against the same number of days before it, and its largest expense, as
+ * two panels (like Sales Analytics' cards). They share the breakdown request.
  */
-export function ExpenseGlancePanels({ data, error, loading, reload }: ExpenseGlancePanelsProps) {
-  const { formatDate } = usePreferences();
+export function ExpenseGlancePanels({
+  data,
+  error,
+  loading,
+  reload,
+  period,
+  today,
+}: ExpenseGlancePanelsProps) {
+  const { formatDate, preferences } = usePreferences();
   const currency = useCurrency();
   const money = (cents: number) => formatCents(cents, currency);
-  const month = data ? monthOf(data.periodStart) : undefined;
+  const covered = data ? daysCovered(data.periodStart, data.periodEnd) : period;
+  const timeframe = covered && <DateRangeText {...covered} />;
   const largest = data?.largestExpense;
 
   const panels = [
     {
       title: 'Spent',
       value: data ? money(data.totalCents) : '',
-      detail: data ? comparison(data, money) : '',
+      detail: data ? comparison(data, money, today) : '',
+      hover: data ? comparedWith(data, money, preferences.dateFormat) : '',
     },
     {
       title: 'Largest expense',
       value: largest ? money(largest.totalCents) : '—',
       detail: largest
         ? `${largest.description || 'An expense'} · on ${formatDate(largest.incurredAt)}`
-        : 'No expenses yet',
+        : 'No expenses in this period',
+      hover: undefined,
     },
   ];
 
   return (
     <>
-      {panels.map(({ title, value, detail }) => (
-        <SummaryPanel key={title} title={title} context={month}>
+      {panels.map(({ title, value, detail, hover }) => (
+        <SummaryPanel
+          key={title}
+          title={title}
+          timeframe={timeframe}
+          busy={loading && Boolean(data)}
+        >
           {error ? (
             <div className="banner banner--error" role="alert">
-              Couldn't load this month's spending: {error}{' '}
+              Couldn't load the spending for this period: {error}{' '}
               <button type="button" className="link-button" onClick={reload}>
                 Retry
               </button>
@@ -80,7 +119,7 @@ export function ExpenseGlancePanels({ data, error, loading, reload }: ExpenseGla
           ) : (
             <div className="summary-panel__value-block">
               <span className="summary-panel__value">{value}</span>
-              <span className="muted summary-panel__value-detail" title={detail}>
+              <span className="muted summary-panel__value-detail" title={hover ?? detail}>
                 {detail}
               </span>
             </div>

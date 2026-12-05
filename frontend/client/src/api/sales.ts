@@ -1,4 +1,5 @@
 import type {
+  DateRange,
   Paginated,
   Sale,
   SaleInput,
@@ -16,6 +17,9 @@ export interface ListSalesParams {
   sort?: SaleSortField;
   order?: SortOrder;
   channelId?: number;
+  marketId?: number;
+  commissionId?: number;
+  miscId?: number;
   /** "2026-10-01": sales from the start of this UTC day. */
   from?: string;
   /** "2026-10-31": sales up to the end of this UTC day. */
@@ -29,6 +33,9 @@ export function listSales({
   sort,
   order,
   channelId,
+  marketId,
+  commissionId,
+  miscId,
   from,
   to,
 }: ListSalesParams): Promise<Paginated<Sale>> {
@@ -37,18 +44,29 @@ export function listSales({
   if (sort) query.set('sort', sort);
   if (order) query.set('order', order);
   if (channelId) query.set('channelId', String(channelId));
+  if (marketId) query.set('marketId', String(marketId));
+  if (commissionId) query.set('commissionId', String(commissionId));
+  if (miscId) query.set('miscId', String(miscId));
   if (from) query.set('from', from);
   if (to) query.set('to', to);
   return apiRequest(`/sales?${query}`);
 }
 
-/** This month's sale count, average sale and largest sale. */
-export function getSalesMonthSummary(): Promise<SalesMonthSummary> {
-  return apiRequest('/sales/month-summary');
+/**
+ * The sale count, average sale and largest sale for `period` (both days included), or for this
+ * calendar month without one.
+ */
+export function getSalesMonthSummary(period?: DateRange): Promise<SalesMonthSummary> {
+  const query = period ? `?${new URLSearchParams({ from: period.from, to: period.to })}` : '';
+  return apiRequest(`/sales/month-summary${query}`);
 }
 
 export function createSale(input: SaleInput): Promise<Sale> {
   return apiRequest('/sales', { method: 'POST', json: input });
+}
+
+export function getSale(id: number): Promise<Sale> {
+  return apiRequest(`/sales/${id}`);
 }
 
 export function updateSale(id: number, input: SaleInput): Promise<Sale> {

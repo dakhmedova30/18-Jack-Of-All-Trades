@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
 import { getSalesTrends } from '../../api/analytics';
+import { getInventoryInsights } from '../../api/items';
+import { getSalesMonthSummary } from '../../api/sales';
 import { useAnalyticsDateRange } from '../../hooks/useAnalyticsDateRange';
 import { useApiData } from '../../hooks/useApiData';
 import { useChannels } from '../../hooks/useChannels';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { useInventoryInsights } from '../../hooks/useInventoryInsights';
-import { useSalesMonthSummary } from '../../hooks/useSalesMonthSummary';
 import type { DateRange } from '../../types';
 import { BestSellersPanel } from '../sales/BestSellersPanel';
 import { MonthGlancePanel } from '../sales/MonthGlancePanel';
@@ -15,13 +15,11 @@ import { ChartSection, PeriodChartsSection } from './ChartCard';
 import { SalesCharts } from './SalesCharts';
 
 /**
- * /analytics/sales: the filters (the main Analytics page's dates, and sales channels) beside this
- * month's sales count, average and largest sale, and best sellers; then charts of revenue by
- * channel, sales, average sale, busiest days and channels for the chosen period and channels.
+ * /analytics/sales: the filters (the main Analytics page's dates, and sales channels) beside the
+ * chosen period's sales count, average and largest sale, and best sellers; then charts of revenue
+ * by channel, sales, average sale, busiest days and channels for that period and the channels.
  */
 export function SalesAnalyticsPage() {
-  const monthSummary = useSalesMonthSummary();
-  const insights = useInventoryInsights();
   const dates = useAnalyticsDateRange();
   const period = useChartPeriod(dates.data);
   // The ticked channels' ids, as the checkboxes give them.
@@ -70,8 +68,15 @@ export function SalesAnalyticsPage() {
           )}
         </div>
         <div className="panel-row">
-          <MonthGlancePanel {...monthSummary} />
-          <BestSellersPanel {...insights} />
+          {period ? (
+            <SalesPeriodCards period={period.requested} />
+          ) : (
+            // The cards wait for the dates. If those fail, the charts below say so, with Retry.
+            <>
+              <MonthGlancePanel loading={!dates.error} reload={dates.reload} />
+              <BestSellersPanel loading={!dates.error} reload={dates.reload} />
+            </>
+          )}
         </div>
       </div>
       <PeriodChartsSection dates={dates} period={period} label="sales trends">
@@ -84,6 +89,23 @@ export function SalesAnalyticsPage() {
         )}
       </PeriodChartsSection>
     </AnalyticsSubpage>
+  );
+}
+
+/**
+ * The cards beside the filters, for one settled period (the channels narrow only the charts). A
+ * new period reloads them, keeping the old figures, dimmed, until the new ones arrive.
+ */
+function SalesPeriodCards({ period }: { period: DateRange }) {
+  const loadSummary = useCallback(() => getSalesMonthSummary(period), [period]);
+  const loadSellers = useCallback(() => getInventoryInsights(period), [period]);
+  const summary = useApiData(loadSummary);
+  const sellers = useApiData(loadSellers);
+  return (
+    <>
+      <MonthGlancePanel {...summary} period={period} />
+      <BestSellersPanel {...sellers} period={period} />
+    </>
   );
 }
 

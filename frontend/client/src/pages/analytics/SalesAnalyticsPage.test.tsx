@@ -9,7 +9,8 @@ import * as channelApi from '../../api/channels';
 import * as itemApi from '../../api/items';
 import * as saleApi from '../../api/sales';
 import { PageProviders } from '../../test/providers';
-import type { SalesTrends } from '../../types';
+import type { DateRange, SalesTrends } from '../../types';
+import { addDays } from '../../utils/date';
 import { SalesAnalyticsPage } from './SalesAnalyticsPage';
 
 vi.mock('../../api/auth', () => ({ getCurrentBusiness: vi.fn() }));
@@ -104,6 +105,22 @@ const ONLINE_SALES: SalesTrends = {
 async function findCard(title: string) {
   const heading = await screen.findByRole('heading', { name: title });
   return within(heading.closest('section')!);
+}
+
+/**
+ * A card beside the filters. They wait for the filter's dates and then mount with their own
+ * request, so look only once that request is made (not at the placeholders before it).
+ */
+async function findPeriodCard(title: string) {
+  await waitFor(() => expect(saleApi.getSalesMonthSummary).toHaveBeenCalled());
+  return findCard(title);
+}
+
+/** The dates pill at the top right of a card beside the filters. */
+async function timeframeOf(title: string) {
+  await waitFor(() => expect(saleApi.getSalesMonthSummary).toHaveBeenCalled());
+  const heading = await screen.findByRole('heading', { name: title });
+  return heading.closest('section')!.querySelector('.summary-panel__timeframe');
 }
 
 describe('SalesAnalyticsPage charts', () => {
@@ -233,7 +250,7 @@ describe('SalesAnalyticsPage charts', () => {
       vi.mocked(analyticsApi.getSalesTrends).mockResolvedValue(SOME_SALES);
       render(<SalesAnalyticsPage />, { wrapper: Providers });
 
-      // The same filter as the main Analytics page, beside this month's cards.
+      // The same filter as the main Analytics page, beside the cards it drives.
       const filters = await screen.findByRole('complementary', { name: 'Filters' });
       expect(within(filters).getByRole('button', { name: 'Reset' })).toBeDisabled();
       await waitFor(() =>
@@ -252,6 +269,62 @@ describe('SalesAnalyticsPage charts', () => {
         ),
       );
       expect(within(filters).getByRole('button', { name: 'Reset' })).toBeEnabled();
+    });
+
+    it("loads the cards for the filter's dates, and again when they change", async () => {
+      vi.mocked(analyticsApi.getSalesTrends).mockResolvedValue(SOME_SALES);
+      // The server answers for whatever period it's asked about: 6 sales in the default period,
+      // 2 from October on.
+      const whole = (period: DateRange) => period.from === DEFAULT_PERIOD.from;
+      vi.mocked(saleApi.getSalesMonthSummary).mockImplementation(async (period) => ({
+        periodStart: `${period!.from}T00:00:00Z`,
+        periodEnd: `${addDays(period!.to, 1)}T00:00:00Z`,
+        saleCount: whole(period!) ? 6 : 2,
+        revenueCents: whole(period!) ? 150000 : 30000,
+        averageSaleCents: whole(period!) ? 25000 : 15000,
+        largestSale: { id: 4, soldAt: '2026-08-15T12:00:00Z', totalCents: 45000 },
+      }));
+      vi.mocked(itemApi.getInventoryInsights).mockImplementation(async (scope) => {
+        const period = scope as DateRange;
+        return {
+          stockValueCents: 0,
+          totalUnits: 0,
+          periodStart: `${period.from}T00:00:00Z`,
+          periodEnd: `${addDays(period.to, 1)}T00:00:00Z`,
+          bestSellers: whole(period)
+            ? [{ id: 7, name: 'Flower Print', unitsSold: 9, revenueCents: 10800 }]
+            : [],
+          worstSeller: null,
+          notSelling: [],
+          notSellingValueCents: 0,
+        };
+      });
+      render(<SalesAnalyticsPage />, { wrapper: Providers });
+
+      const sales = await findPeriodCard('Sales');
+      expect(await sales.findByText('6')).toBeInTheDocument();
+      expect(sales.getByText('sales in this period')).toBeInTheDocument();
+      expect((await findPeriodCard('Average sale')).getByText('250.00 CAD')).toBeInTheDocument();
+      expect((await findPeriodCard('Best sellers')).getByText('Flower Print')).toBeInTheDocument();
+      expect(saleApi.getSalesMonthSummary).toHaveBeenLastCalledWith(DEFAULT_PERIOD);
+      expect(itemApi.getInventoryInsights).toHaveBeenLastCalledWith(DEFAULT_PERIOD);
+      // Each card names the dates its figures cover.
+      for (const title of ['Sales', 'Average sale', 'Largest sale', 'Best sellers']) {
+        expect(await timeframeOf(title)).toHaveTextContent(/^Dec 1, 2025.*Nov 20, 2026$/);
+      }
+
+      const filters = await screen.findByRole('complementary', { name: 'Filters' });
+      fireEvent.change(within(filters).getByLabelText('Start date', { selector: 'input' }), {
+        target: { value: '2026-10-01' },
+      });
+      expect(await sales.findByText('2')).toBeInTheDocument();
+      expect(
+        await (await findPeriodCard('Best sellers')).findByText('No sales in this period.'),
+      ).toBeInTheDocument();
+      const october = { from: '2026-10-01', to: '2026-11-20' };
+      expect(saleApi.getSalesMonthSummary).toHaveBeenLastCalledWith(october);
+      expect(itemApi.getInventoryInsights).toHaveBeenLastCalledWith(october);
+      expect(await timeframeOf('Largest sale')).toHaveTextContent(/^Oct 1.*Nov 20, 2026$/);
     });
 
     it('goes back to the default period on Reset', async () => {

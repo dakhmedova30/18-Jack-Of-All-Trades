@@ -201,11 +201,12 @@ A page customers can read **without logging in**: the business's public details 
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/public/businesses/{slug}` | — | `200` `PublicProfile` | `404` `Public profile {slug} not found` |
 | `GET` | `/api/public/businesses/{slug}/logo` | — | `200` the image (publicly cacheable) | `404` |
+| `GET` | `/api/public/businesses/{slug}/items/{itemId}/photo` | — | `200` the item's photo (publicly cacheable) | `404` if the item isn't public, has no photo, or isn't this business's |
 
 - The slug is matched case-insensitively. An unknown slug and a turned-off profile give the **same** `404`, so nobody can tell whether a business exists.
 - `PublicProfile` is an allowlist: the login email, street address, postal code, owner name and login times are never sent, nor are item quantities, notes or tags. `inStock` is `quantity > 0`.
 - Contact details are opt-in: `email` is the business's `publicEmail` (never the login email), and `phone` is `null` unless `showPhonePublicly` is on. Both are `null` by default.
-- Items are only this business's `isPublic` items, sorted by name.
+- Items are only this business's `isPublic` items, sorted by name. An item's `photoUrl` is `null` when it has no photo (§3.1).
 
 ```json
 // PublicProfile
@@ -214,7 +215,8 @@ A page customers can read **without logging in**: the business's public details 
   "phone": null, "website": "https://alliescandles.ca",
   "instagram": null, "facebook": null, "tiktok": null, "etsy": null,
   "logoUrl": "/api/public/businesses/alliescandles/logo?v=1761750000000",
-  "items": [{ "id": 7, "name": "Lavender Candle", "unitPriceCents": 1800, "inStock": true }] }
+  "items": [{ "id": 7, "name": "Lavender Candle", "unitPriceCents": 1800, "inStock": true,
+               "photoUrl": "/api/public/businesses/alliescandles/items/7/photo?v=1761750000000" }] }
 ```
 
 ## 3. Inventory: `/api/items` (US2)
@@ -224,7 +226,7 @@ A page customers can read **without logging in**: the business's public details 
 | Method | Path | Request body | Success |
 | --- | --- | --- | --- |
 | `GET` | `/api/items?page&pageSize&search&sort&order` | — | `200` `Paginated<Item>` |
-| `GET` | `/api/items/insights` | query: `days` (optional, 1–365) | `200` `InventoryInsights` |
+| `GET` | `/api/items/insights` | query: `days` (optional, 1–365), or `from` and `to` (optional dates, both included) | `200` `InventoryInsights` |
 | `GET` | `/api/items/low-stock?limit` | — | `200` `LowStock` |
 | `GET` | `/api/items/tags` | — | `200` `{ name, itemCount }[]`, the tags in use, most used first |
 | `PUT` | `/api/items/tags?name=Old` | `{ "name": "New" }` | `200` `{ name, itemCount }`; renames the tag on every item that has it (an item that already has `New` just loses `Old`). `400` invalid name (same rules as an item tag); `404` no item has `Old` |
@@ -256,7 +258,9 @@ A page customers can read **without logging in**: the business's public details 
 // sold the fewest units in it (null if nothing sold; ties go to less revenue, then the later
 // name), every in-stock item (quantity > 0) with no sales in it, by name, and what those are
 // worth at selling price (notSellingValueCents, part of stockValueCents). The period is this
-// UTC month, or with ?days=N the last N days up to now; periodStart/periodEnd give it.
+// UTC month; with ?days=N the last N days up to now; or with ?from&to those whole UTC days, both
+// included (the same rules and 400s as the Analytics trends; days with from/to is a 400 too).
+// periodStart/periodEnd give it.
 {
   "stockValueCents": 482000, "totalUnits": 310,
   "periodStart": "2026-10-01T00:00:00.000Z", "periodEnd": "2026-11-01T00:00:00.000Z",
@@ -273,12 +277,25 @@ A page customers can read **without logging in**: the business's public details 
 | `ItemInput` field | Rules |
 | --- | --- |
 | `name` | Required on create; 1–120 characters, trimmed |
-| `quantity` | Required on create; whole number ≥ 0 |
+| `quantity` | Required on create; whole number from 0 to 1,000,000 |
 | `unitPriceCents` | Required on create; whole number from 0 to 999,999,999 cents ($0.00–$9,999,999.99) |
 | `tags` | Optional; ≤ 10 tags, each 1–30 characters of letters and numbers (any language), spaces and `& - _ / # : ' ’ . + % ( ) !`, never a comma (the item form separates tags with commas); duplicates removed; default `[]` |
 | `note` | Optional; ≤ 1000 characters; default `""` |
 
-Deleting an item doesn't change past sales or expenses: their lines keep the item's name, and `itemId` becomes `null`.
+Items used by sales can't be deleted; deactivate them instead. Sale lines retain their item references and names.
+
+### 3.1 Item photos: `/api/items/{id}/photo`
+
+One photo per item, with the same upload rules as the profile picture (§2). Items on the public profile show theirs there (§2.2).
+
+| Method | Path | Request body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/items/{id}/photo` | — | `200` the image (use as an `<img src>`) | `401`, `404` no item or no photo |
+| `PUT` | `/api/items/{id}/photo` | the raw image bytes; `Content-Type` is `image/jpeg`, `image/png` or `image/webp`; at most 512 KB | `200` `{ "photoUrl": "/api/items/7/photo?v=1761750000000" }`; replaces any earlier photo | `400`, `401`, `404` |
+| `DELETE` | `/api/items/{id}/photo` | — | `200` `{ "photoUrl": null }`, also when there was no photo | `401`, `404` no item |
+
+- `?v=` changes whenever the photo does, so the image can be cached and a new one still shows right away.
+- Deleting the item deletes its photo.
 
 ## 4. Sales: `/api/sales` (US1)
 
@@ -287,7 +304,7 @@ Deleting an item doesn't change past sales or expenses: their lines keep the ite
 | Method | Path | Request body | Success |
 | --- | --- | --- | --- |
 | `GET` | `/api/sales?page&pageSize&search&sort&order&channelId&from&to` | — | `200` `Paginated<Sale>` |
-| `GET` | `/api/sales/month-summary` | — | `200` `SalesMonthSummary` |
+| `GET` | `/api/sales/month-summary?from&to` | — | `200` `SalesMonthSummary` |
 | `GET` | `/api/sales/{id}` | — | `200` `Sale` |
 | `POST` | `/api/sales` | `SaleInput` | `201` `Sale` |
 | `PATCH` | `/api/sales/{id}` | `SaleInput`: **replaces** the whole sale, including all lines | `200` `Sale` |
@@ -296,6 +313,7 @@ Deleting an item doesn't change past sales or expenses: their lines keep the ite
 
 - **List:** `search` matches tags, the description, the channel's name, or item names on the sale's lines. `sort` is `soldAt` (default), `id`, `total`, `tags` (first tag) or `channel` (channel name); `order` is `desc` (default) or `asc`. Sorting by `tags` or `channel` ignores case; untagged sales go last either way.
 - **Filters** (all optional, combined with each other and with `search`): `channelId` keeps one channel's sales (another business's channel matches nothing). `from` and `to` are dates (`2026-10-01`) and both ends are inclusive whole UTC days, as the app displays dates; either may be given alone. `400 'from' must be on or before 'to'` for a backwards range, `400 Invalid value for 'from'` for a value that isn't a real date, `400 'from' must be a date between the years 1 and 9999` outside those years, and a validation error on `channelId` below 1.
+- **`month-summary`:** this UTC month, or with `from` and `to` (dates, both included, whole UTC days) the period Sales Analytics' date filter chose. Give both or neither (`400 Give both 'from' and 'to', or neither`); `400 'from' must be on or before 'to'`; `400 The period must be shorter than 100 years`; `400 Invalid value for 'from'` for a value that isn't a date.
 
 ```json
 // Sale
@@ -341,13 +359,17 @@ were recorded in different currencies.
 | `channelId` | Required; one of your channels (§4.1) |
 | `description` | Optional; ≤ 200 characters, trimmed; default `""`. Blank → the server writes it from the lines: `"Flower Print x 2, Flower Keychain x 1"` (cut to 200 characters with `…`) |
 | `tags` | As for items; default `[]` |
-| `items` | 1–50 lines; each `itemId` must be one of your items; `quantity` ≥ 1 |
+| `items` | Up to 50 lines; each `quantity` is 1–1,000,000 and the total across lines is at most 100,000. Empty only when `tipCents` is provided. Inventory lines use one of your `itemId`s. A Miscellaneous sale may also include a one-time line with `itemId: null`, `itemName` and `unitPriceCents` (unless free or trade) |
 
 **Behavior:**
 - A `channelId` that isn't one of yours → `400 Channel 3 does not exist`. It's checked before the lines.
 - An `itemId` that isn't one of yours → `400 Item 7 does not exist`.
 - Each line's price is the item's **current** `unitPriceCents`, copied into the sale. Later price changes don't affect past sales.
+- One-time lines are allowed when `miscId` is set. After the group is deleted, existing one-time lines can still be edited without increasing their quantity; they retain their name and price in sale history and do not change inventory.
+- Existing inactive items can remain on an edited sale, including free or trade lines, but their total quantity cannot increase.
+- Market and commission `revenueCents` include tips; `tipsCents` also reports them separately, and profit is revenue less expenses. Commission and Miscellaneous records include a `receivedOn` date; create requests that omit it default to the current date, while updates that omit it preserve the stored date. A commission deadline cannot precede that date.
 - `totalCents` (line and sale) is calculated by the server.
+- Discounts cannot reduce the item subtotal below zero; a repeated ID in `discountIds` is rejected.
 - Recording a sale decreases stock; editing restores the old lines and applies the new ones; deleting restores stock.
 - Not enough stock → `400 Not enough stock for "Flower Print" (have 1, need 2)`, and nothing is saved.
 - `largestSale` is `null` in a month with no sales; `averageSaleCents` is then `0`.
@@ -362,24 +384,28 @@ were recorded in different currencies.
 | `GET` | `/api/channels` | — | `200` `Channel[]`, oldest first (not paginated) | — |
 | `POST` | `/api/channels` | `{ "name": "Etsy" }` | `201` `Channel` | `400` invalid name; `409 Channel "Etsy" already exists` |
 | `PUT` | `/api/channels/{id}` | `{ "name": "Etsy" }` (rename) | `200` `Channel` | `400`; `404`; `409` the name is taken (changing only the capitalisation is fine) |
+| `PUT` | `/api/channels/{id}/online` | — | `200` `Channel`; designate the channel used by Online Shop | `404` if the channel is not yours |
 | `DELETE` | `/api/channels/{id}` | — | `204` | `404`; `409 Channel "Online" is used by 3 sales, so it can't be deleted. Rename it instead.` |
 
 ```json
 // Channel
-{ "id": 5, "name": "Etsy" }
+{ "id": 5, "name": "Etsy", "isOnline": true }
 ```
 
 - `name`: required; 1–40 characters, trimmed. Names are unique per business, **ignoring case** (`etsy` conflicts with `Etsy`).
 - New businesses start with `In person`, `Online`, `Commission` and `Misc`.
-- Channels can't be renamed or deleted yet.
+- The Online Shop uses the designated channel ID, so renaming it preserves its sales. Existing accounts whose channel was renamed before this update can choose it in Settings > Preferences. Changing the designation changes which historical sales appear in the shop.
 
 ## 5. Expenses: `/api/expenses`
 
 *Source: `claude-demo`; sorting and `month-breakdown` from `merge-ui-mods`; description and expense tags from `implement-user-login` (Oct 22).*
 
-Same endpoints as Sales, with `GET /api/expenses/month-breakdown` in place of `month-summary`.
+Same endpoints as Sales, with `GET /api/expenses/month-breakdown?from&to` in place of `month-summary`.
+`GET /api/expenses/line-report` returns all classified expense lines with their original transaction IDs,
+source and display currencies, and line totals for the grouped expense views.
 
 - **List:** `search` matches tags, the description, or line names (item names and plain-cost descriptions). `sort` is `incurredAt` (default), `id`, `total` or `tags` (first tag, ignoring case); `order` is `desc` (default) or `asc`. Untagged expenses go last either way.
+- **Filters:** optional `category`, `subcategory`, `manufacturer`, `type`, `from` and `to` filters can be combined. Classification filters match an expense when at least one of its lines matches; `from` and `to` are inclusive UTC calendar dates. `type` is `product`, `shipping`, `fee` or `other`.
 
 ```json
 // Expense
@@ -391,8 +417,8 @@ Same endpoints as Sales, with `GET /api/expenses/month-breakdown` in place of `m
   "currency": "CAD", "originalAmount": 175.00, "originalCurrency": "CAD",
   "totalCents": 17500,
   "items": [
-    { "id": 11, "itemId": 7, "itemName": "Flower Print", "quantity": 200, "unitCostCents": 75, "totalCents": 15000 },
-    { "id": 12, "itemId": null, "itemName": "Shipping", "quantity": 1, "unitCostCents": 2500, "totalCents": 2500 }
+    { "id": 11, "itemId": 7, "itemName": "Flower Print", "quantity": 200, "unitCostCents": 75, "totalCents": 15000, "category": "Materials", "subcategory": "Prints", "manufacturer": "Studio", "type": "product" },
+    { "id": 12, "itemId": null, "itemName": "Shipping", "quantity": 1, "unitCostCents": 2500, "totalCents": 2500, "category": "Delivery", "subcategory": "", "manufacturer": "", "type": "shipping" }
   ],
   "createdAt": "2026-10-10T12:01:00.000Z",
   "updatedAt": "2026-10-10T12:01:00.000Z"
@@ -401,17 +427,19 @@ Same endpoints as Sales, with `GET /api/expenses/month-breakdown` in place of `m
 // ExpenseInput
 {
   "incurredAt": "2026-10-10T08:00:00-04:00",
+  "currency": "CAD",
   "description": "",
   "tags": ["supplies"],
   "items": [
-    { "itemId": 7, "quantity": 200, "unitCostCents": 75 },
-    { "itemId": null, "description": "Shipping", "quantity": 1, "unitCostCents": 2500 }
+    { "itemId": 7, "quantity": 200, "unitCostCents": 75, "category": "Materials", "subcategory": "Prints", "manufacturer": "Studio", "type": "product" },
+    { "itemId": null, "description": "Shipping", "quantity": 1, "unitCostCents": 2500, "category": "Delivery", "subcategory": "", "manufacturer": "", "type": "shipping" }
   ]
 }
 
-// ExpenseMonthBreakdown: restock spending vs running costs this month
+// ExpenseMonthBreakdown: restock spending vs running costs this month (or the chosen period)
 {
   "periodStart": "2026-10-01T00:00:00.000Z", "periodEnd": "2026-11-01T00:00:00.000Z",
+  "previousPeriodStart": "2026-09-01T00:00:00.000Z",
   "restockCents": 15000, "runningCents": 2500, "totalCents": 17500,
   "previousTotalCents": 21000,
   "largestExpense": { "id": 5, "incurredAt": "2026-10-10T12:00:00.000Z", "description": "Flower Print x 200, Shipping x 1", "totalCents": 17500 },
@@ -422,6 +450,7 @@ Same endpoints as Sales, with `GET /api/expenses/month-breakdown` in place of `m
 | `ExpenseInput` field | Rules |
 | --- | --- |
 | `incurredAt` | Required; ISO-8601 timestamp with an offset |
+| `currency` | Optional on older clients; one of CAD, USD, EUR, GBP or AUD; defaults to the account currency |
 | `description` | Optional; ≤ 200 characters, trimmed; default `""`. Blank → the server writes it from the lines: `"Flower Print x 200, Shipping x 1"` (cut to 200 characters with `…`) |
 | `tags` | As for items; default `[]`. The form offers the business's expense tags (§5.1), but any tag is accepted |
 | `items` | 1–50 lines |
@@ -429,6 +458,9 @@ Same endpoints as Sales, with `GET /api/expenses/month-breakdown` in place of `m
 | line `description` | Required when `itemId` is `null` (`Pick an item or enter a description`, on `items.N.description`); ≤ 120 characters, trimmed. Ignored when `itemId` is set |
 | line `quantity` | ≥ 1 |
 | line `unitCostCents` | 0–999,999,999 cents ($0.00–$9,999,999.99) |
+| line `category` / `subcategory` | Optional; up to 60 characters each |
+| line `manufacturer` | Optional; up to 100 characters |
+| line `type` | Optional; `product`, `shipping`, `fee` or `other`; defaults to `product` for restocks and `other` for free-text costs |
 
 **Behavior:**
 - A restock line increases the item's stock and copies the item's current name into `itemName`; a plain-cost line's `itemName` is its `description`. Unlike sales, the cost is whatever the client sends, not the item's price.
@@ -436,7 +468,7 @@ Same endpoints as Sales, with `GET /api/expenses/month-breakdown` in place of `m
 - `totalCents` (line and expense) is calculated by the server.
 - Editing or deleting an expense undoes its restocks first. If that stock has since been sold → `400 Can't undo the restock of "Flower Print": only 3 in stock, need to remove 10 (some may have already been sold)`, and nothing changes. Lines whose item was deleted are skipped.
 - `bulk-delete` skips ids that don't exist or aren't yours; `deleted` counts only the expenses actually deleted. If any one of them can't be undone, none are deleted.
-- `month-breakdown`: `restockCents` sums lines with an item, `runningCents` lines without one (a restock whose item was deleted counts as running). `topRestockItems` lists up to 5 items, most spent first, ties by name. `previousTotalCents` is the whole of last month's spending (this month's is only so far). `largestExpense` is this month's costliest expense, each converted to the account's currency first (the later one, then the higher id, on a tie); `null` with no expenses.
+- `month-breakdown`: this UTC month, or with `from` and `to` the period Expense Analytics' date filter chose (the same rules and 400s as `month-summary`, §4). `restockCents` sums lines with an item, `runningCents` lines without one (a restock whose item was deleted counts as running). `topRestockItems` lists up to 5 items, most spent first, ties by name. `previousTotalCents` is the spending in `[previousPeriodStart, periodStart)`: the whole of last month for this month (this month's is only so far), otherwise the same number of days just before the chosen period (Sep 1–Nov 30 compares with Jun 2–Aug 31). `largestExpense` is the period's costliest expense, each converted to the account's currency first (the later one, then the higher id, on a tie); `null` with no expenses.
 
 ### 5.1 Expense tags: `/api/expense-tags`
 

@@ -57,6 +57,46 @@ export function daysBetween(from: string, to: string): number {
   );
 }
 
+/**
+ * The days a server period `[start, end)` covers, both included: ("2026-09-01T00:00:00Z",
+ * "2026-12-01T00:00:00Z") -> Sep 1 to Nov 30.
+ */
+export function daysCovered(start: string, end: string): { from: string; to: string } {
+  return { from: start.slice(0, 10), to: addDays(end.slice(0, 10), -1) };
+}
+
+/**
+ * The two ends of a period, as compactly as the format allows: "Sep 1" and "Nov 30, 2026" within
+ * a year (or "Nov 5, 2026" alone for one day); otherwise each date in full.
+ */
+export function formatDateRange(
+  from: string,
+  to: string,
+  format: DateFormat = 'medium',
+): { start: string; end: string } | { day: string } {
+  if (from === to) return { day: formatDate(from, format) };
+  const end = formatDate(to, format);
+  if (format === 'medium' && from.slice(0, 4) === to.slice(0, 4)) {
+    const start = new Date(`${from}T00:00:00.000Z`).toLocaleDateString('en-CA', {
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    });
+    return { start, end };
+  }
+  return { start: formatDate(from, format), end };
+}
+
+/** formatDateRange as one string, "Sep 1 – Nov 30, 2026", for hover text. */
+export function formatDateRangeText(
+  from: string,
+  to: string,
+  format: DateFormat = 'medium',
+): string {
+  const range = formatDateRange(from, to, format);
+  return 'day' in range ? range.day : `${range.start} – ${range.end}`;
+}
+
 /** The 1st of `date`'s month, moved by `months`: ("2026-10-29", -11) -> "2025-11-01". */
 export function startOfMonth(date: string, months = 0): string {
   const [year, month] = date.split('-').map(Number);

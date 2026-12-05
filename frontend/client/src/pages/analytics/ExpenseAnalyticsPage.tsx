@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
+import { ExpenseScopeNotice } from '../../components/ExpenseScopeNotice';
 import { getExpenseTagsInUse, getExpenseTrends } from '../../api/analytics';
+import { getExpenseMonthBreakdown } from '../../api/expenses';
 import { useAnalyticsDateRange } from '../../hooks/useAnalyticsDateRange';
 import { useApiData } from '../../hooks/useApiData';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { useExpenseMonthBreakdown } from '../../hooks/useExpenseMonthBreakdown';
 import type { DateRange } from '../../types';
 import { ExpenseGlancePanels } from '../expenses/ExpenseGlancePanels';
 import { MoneyBreakdownPanel } from '../expenses/MoneyBreakdownPanel';
@@ -14,13 +15,12 @@ import { ChartSection, PeriodChartsSection } from './ChartCard';
 import { ExpenseCharts } from './ExpenseCharts';
 
 /**
- * /analytics/expenses: the filters (the main Analytics page's dates, and expense tags) beside
- * where this month's money goes and the items with the most restock spending; then charts of
- * spending over time (a line per tag), profit, restocks against running costs, and spending by
- * tag, for the chosen period and tags.
+ * /analytics/expenses: the filters (the main Analytics page's dates, and expense tags) beside the
+ * chosen period's spending against the days before it, its largest expense, where the money goes
+ * and the items with the most restock spending; then charts of spending over time (a line per
+ * tag), profit, restocks against running costs, and spending by tag, for that period and the tags.
  */
 export function ExpenseAnalyticsPage() {
-  const breakdown = useExpenseMonthBreakdown();
   const dates = useAnalyticsDateRange();
   const period = useChartPeriod(dates.data);
   // The ticked tags' names, as expenses store them.
@@ -34,6 +34,7 @@ export function ExpenseAnalyticsPage() {
 
   return (
     <AnalyticsSubpage slug="expenses">
+      <ExpenseScopeNotice />
       <div className="analytics-subpage__top">
         {/* Always there, so the cards keep their place while the filters load. */}
         <div className="analytics-subpage__filters">
@@ -56,15 +57,39 @@ export function ExpenseAnalyticsPage() {
           )}
         </div>
         <div className="panel-row">
-          <ExpenseGlancePanels {...breakdown} />
-          <MoneyBreakdownPanel {...breakdown} />
-          <TopRestockPanel {...breakdown} />
+          {dates.data && period ? (
+            <ExpensePeriodCards period={period.requested} today={dates.data.today} />
+          ) : (
+            // The cards wait for the dates. If those fail, the charts below say so, with Retry.
+            <>
+              <ExpenseGlancePanels loading={!dates.error} reload={dates.reload} />
+              <MoneyBreakdownPanel loading={!dates.error} reload={dates.reload} />
+              <TopRestockPanel loading={!dates.error} reload={dates.reload} />
+            </>
+          )}
         </div>
       </div>
       <PeriodChartsSection dates={dates} period={period} label="expense trends">
         {(requested) => <ExpenseTrendsCharts period={requested} tagKey={tagKey} />}
       </PeriodChartsSection>
     </AnalyticsSubpage>
+  );
+}
+
+/**
+ * The cards beside the filters, for one settled period (the tags narrow only the charts). A new
+ * period reloads them, keeping the old figures, dimmed, until the new ones arrive.
+ */
+function ExpensePeriodCards({ period, today }: { period: DateRange; today: string }) {
+  const load = useCallback(() => getExpenseMonthBreakdown(period), [period]);
+  // One request for all four cards, so they always agree.
+  const breakdown = useApiData(load);
+  return (
+    <>
+      <ExpenseGlancePanels {...breakdown} period={period} today={today} />
+      <MoneyBreakdownPanel {...breakdown} period={period} />
+      <TopRestockPanel {...breakdown} period={period} />
+    </>
   );
 }
 

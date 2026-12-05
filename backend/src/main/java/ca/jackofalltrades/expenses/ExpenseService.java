@@ -3,13 +3,13 @@ package ca.jackofalltrades.expenses;
 import ca.jackofalltrades.common.api.BadRequestException;
 import ca.jackofalltrades.common.api.NotFoundException;
 import ca.jackofalltrades.common.api.Paginated;
+import ca.jackofalltrades.common.api.UtcPeriod;
 import ca.jackofalltrades.common.security.CurrentBusiness;
 import ca.jackofalltrades.auth.Business;
 import ca.jackofalltrades.auth.BusinessRepository;
 import ca.jackofalltrades.currency.CurrencyTotals;
 import ca.jackofalltrades.items.Item;
 import ca.jackofalltrades.items.ItemRepository;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -59,12 +59,23 @@ public class ExpenseService {
     }
 
     @Transactional(readOnly = true)
-    public Paginated<ExpenseResponse> list(String search, String sort, String order, int page, int pageSize) {
+    public Paginated<ExpenseResponse> list(String search, String sort, String order, int page, int pageSize,
+            String category, String subcategory, String manufacturer, String type, LocalDate from, LocalDate to) {
         String targetCurrency = accountCurrency();
-        Paginated<ExpenseResponse> result = queries.findPage(currentBusiness.id(), search, sort, order, page, pageSize);
+        Paginated<ExpenseResponse> result = queries.findPage(currentBusiness.id(), search, sort, order, page, pageSize,
+                category, subcategory, manufacturer, type, from, to);
         return new Paginated<>(result.data().stream()
                 .map(expense -> displayedIn(expense, targetCurrency))
                 .toList(), result.page(), result.pageSize(), result.total(), result.totalPages());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExpenseLineReportResponse> lineReport() {
+        String targetCurrency = accountCurrency();
+        return queries.findLineReport(currentBusiness.id()).stream()
+                .map(line -> line.displayedIn(targetCurrency,
+                        currencyTotals.convertCents(line.totalCents(), line.originalCurrency(), targetCurrency)))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -75,17 +86,15 @@ public class ExpenseService {
     }
 
     /**
-     * "Where the money goes": the current UTC calendar month, as the demo and Analytics use, with
-     * last month's total to compare.
+     * Expense Analytics' cards ("Spent", "Where the money goes"...) for {@code from} to {@code to}
+     * (both included, UTC days), compared with the same number of days before; or, when neither is
+     * given, this UTC calendar month compared with all of last month.
      */
     @Transactional(readOnly = true)
-    public ExpenseMonthBreakdown monthBreakdown() {
-        LocalDate firstOfMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
-        Instant previous = firstOfMonth.minusMonths(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant start = firstOfMonth.atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant end = firstOfMonth.plusMonths(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-        return queries.periodBreakdown(
-                currentBusiness.id(), previous, start, end, TOP_RESTOCK_ITEMS, accountCurrency());
+    public ExpenseMonthBreakdown breakdown(LocalDate from, LocalDate to) {
+        UtcPeriod period = UtcPeriod.chosenOrMonth(LocalDate.now(ZoneOffset.UTC), from, to);
+        return queries.periodBreakdown(currentBusiness.id(), period.previous().start(), period.start(),
+                period.end(), TOP_RESTOCK_ITEMS, accountCurrency());
     }
 
     @Transactional
@@ -94,7 +103,7 @@ public class ExpenseService {
         Business business = lockBusiness(businessId);
         Map<Integer, Item> locked = lockItems(businessId, itemIds(input.items()));
         Expense expense = new Expense(businessId);
-        apply(expense, input, locked, business.getCurrency());
+        apply(expense, input, locked, input.currency() == null ? business.getCurrency() : input.currency());
         return ExpenseResponse.from(expenses.saveAndFlush(expense));
     }
 
@@ -102,7 +111,7 @@ public class ExpenseService {
     @Transactional
     public ExpenseResponse replace(int id, ExpenseInput input) {
         Integer businessId = currentBusiness.id();
-        Business business = lockBusiness(businessId);
+        lockBusiness(businessId);
         Expense expense = expenses.findLockedByIdAndBusinessId(id, businessId)
                 .orElseThrow(() -> new NotFoundException("Expense", id));
         Set<Integer> touched = new LinkedHashSet<>(lineItemIds(List.of(expense)));
@@ -110,7 +119,8 @@ public class ExpenseService {
         Map<Integer, Item> locked = lockItems(businessId, touched);
 
         undoRestocks(expense, locked);
-        apply(expense, input, locked, business.getCurrency());
+        apply(expense, input, locked,
+                input.currency() == null ? expense.getOriginalCurrency() : input.currency());
         return ExpenseResponse.from(expenses.saveAndFlush(expense));
     }
 
@@ -159,7 +169,8 @@ public class ExpenseService {
         for (ExpenseInput.Line line : input.items()) {
             int total = multiplyCents(line.unitCostCents(), line.quantity());
             if (line.itemId() == null) {
-                lines.add(new ExpenseLine(null, line.description(), line.quantity(), line.unitCostCents(), total));
+                lines.add(new ExpenseLine(null, line.description(), line.quantity(), line.unitCostCents(), total,
+                        line.category(), line.subcategory(), line.manufacturer(), typeFor(line)));
                 continue;
             }
             Item item = locked.get(line.itemId());
@@ -167,11 +178,16 @@ public class ExpenseService {
                 throw new BadRequestException("Item " + line.itemId() + " does not exist");
             }
             adjustStock(item, line.quantity());
-            lines.add(new ExpenseLine(item.getId(), item.getName(), line.quantity(), line.unitCostCents(), total));
+            lines.add(new ExpenseLine(item.getId(), item.getName(), line.quantity(), line.unitCostCents(), total,
+                    line.category(), line.subcategory(), line.manufacturer(), typeFor(line)));
         }
         String description = input.description().isEmpty() ? describe(lines) : input.description();
         expense.replace(OffsetDateTime.parse(input.incurredAt()).toInstant(), description, input.tags(), lines,
                 currency);
+    }
+
+    private static String typeFor(ExpenseInput.Line line) {
+        return line.type() == null ? (line.itemId() == null ? "other" : "product") : line.type();
     }
 
     private Business lockBusiness(Integer businessId) {
