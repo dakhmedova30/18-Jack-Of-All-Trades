@@ -38,12 +38,18 @@ describe('TagFilter', () => {
 
     const stickers = await screen.findByRole('checkbox', { name: 'stickers (4 items)' });
     await user.click(stickers);
+    expect(screen.queryByRole('group', { name: 'Filter items by tag' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tags stickers' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Tags stickers' }));
     await user.click(screen.getByRole('checkbox', { name: 'prints (2 items)' }));
+    expect(screen.queryByRole('group', { name: 'Filter items by tag' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tags 2 tags' })).toBeInTheDocument();
 
-    await user.click(stickers);
+    await user.click(screen.getByRole('button', { name: 'Tags 2 tags' }));
+    await user.click(screen.getByRole('checkbox', { name: 'stickers (4 items)' }));
     expect(screen.getByRole('button', { name: 'Tags prints' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tags prints' }));
     await user.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.getByRole('button', { name: 'Tags All tags' })).toBeInTheDocument();
   });

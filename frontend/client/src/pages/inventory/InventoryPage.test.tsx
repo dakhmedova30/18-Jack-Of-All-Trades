@@ -81,6 +81,7 @@ describe('InventoryPage', () => {
     expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tags All tags' }));
     await user.click(await screen.findByRole('checkbox', { name: /^stickers/ }));
+    await user.click(screen.getByRole('button', { name: 'Tags stickers' }));
     await user.click(screen.getByRole('checkbox', { name: /^prints/ }));
 
     expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument();
@@ -142,10 +143,18 @@ describe('InventoryPage', () => {
     const csv = 'id,name,quantity,unitPriceCents,tags,note,isPublic\n1,Tea,15,450,[],old,false';
     const file = new File([csv], 'inventory.csv', { type: 'text/csv' });
     Object.defineProperty(file, 'text', { value: async () => csv });
+    const transferTrigger = screen.getByRole('button', { name: 'Import or export CSV' });
+    await user.click(transferTrigger);
+    await user.click(screen.getByRole('button', { name: 'Import CSV' }));
+    expect(transferTrigger).toHaveAttribute('aria-expanded', 'false');
     await user.upload(screen.getByLabelText('Import inventory CSV'), file);
     const dialog = await screen.findByRole('dialog', { name: 'Confirm CSV Import' });
+    expect(transferTrigger).toHaveAttribute('aria-expanded', 'false');
     await user.click(within(dialog).getByRole('button', { name: 'Import CSV' }));
     await waitFor(() => expect(itemApi.updateItem).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(transferTrigger).toHaveAttribute('aria-expanded', 'false'),
+    );
     expect(itemApi.updateItem).toHaveBeenCalledWith(1, {
       name: 'Tea',
       unitPriceCents: 450,
@@ -153,6 +162,47 @@ describe('InventoryPage', () => {
       note: 'old',
       isPublic: false,
     });
+  });
+
+  it('keeps the CSV popup closed when its confirmation dialog is cancelled', async () => {
+    const user = userEvent.setup();
+    render(<InventoryPage />, { wrapper: PageProviders });
+    await screen.findByText('Tea');
+    const csv = 'id,name,quantity,unitPriceCents,tags,note,isPublic\n1,Tea,15,450,[],old,false';
+    const file = new File([csv], 'inventory.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'text', { value: async () => csv });
+    const transferTrigger = screen.getByRole('button', { name: 'Import or export CSV' });
+    await user.click(transferTrigger);
+    await user.click(screen.getByRole('button', { name: 'Import CSV' }));
+    await user.upload(screen.getByLabelText('Import inventory CSV'), file);
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm CSV Import' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(
+      screen.queryByRole('dialog', { name: 'Confirm CSV Import' }),
+    ).not.toBeInTheDocument();
+    expect(transferTrigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('reopens the CSV popup to show an import validation error', async () => {
+    const user = userEvent.setup();
+    render(<InventoryPage />, { wrapper: PageProviders });
+    await screen.findByText('Tea');
+    const csv = 'id,name\n1,Tea';
+    const file = new File([csv], 'inventory.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'text', { value: async () => csv });
+    const transferTrigger = screen.getByRole('button', { name: 'Import or export CSV' });
+    await user.click(transferTrigger);
+    await user.click(screen.getByRole('button', { name: 'Import CSV' }));
+    expect(transferTrigger).toHaveAttribute('aria-expanded', 'false');
+
+    await user.upload(screen.getByLabelText('Import inventory CSV'), file);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Missing required column(s): quantity, unitPriceCents, tags, note, isPublic.',
+    );
+    expect(transferTrigger).toHaveAttribute('aria-expanded', 'true');
   });
 
   /** The stock shown in the Qty column of `name`'s row. */

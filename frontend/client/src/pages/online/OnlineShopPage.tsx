@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listChannels } from '../../api/channels';
 import {
@@ -9,6 +9,7 @@ import {
 } from '../../api/onlineShop';
 import { createSale } from '../../api/sales';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { AnchoredPopup } from '../../components/AnchoredPopup';
 import { ChevronDownIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { Select } from '../../components/Select';
 import { Toolbar } from '../../components/Toolbar';
@@ -45,33 +46,8 @@ export function OnlineShopPage() {
   const [formState, setFormState] = useState<FormState>(null);
   const [deleteMonths, setDeleteMonths] = useState<string[] | null>(null);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
-  const addMenuRef = useRef<HTMLDetailsElement>(null);
+  const addMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const addMenuId = useId();
-
-  useEffect(() => {
-    function closeOnOutsideClick(event: PointerEvent) {
-      const menu = addMenuRef.current;
-      if (menu?.open && !menu.contains(event.target as Node)) {
-        menu.open = false;
-        setAddMenuOpen(false);
-      }
-    }
-
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || !addMenuRef.current?.open) return;
-      event.preventDefault();
-      addMenuRef.current.open = false;
-      setAddMenuOpen(false);
-      addMenuRef.current.querySelector('summary')?.focus();
-    }
-
-    document.addEventListener('pointerdown', closeOnOutsideClick);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutsideClick);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, []);
 
   const months = data ?? [];
   const today = new Date().toISOString().slice(0, 10);
@@ -126,7 +102,6 @@ export function OnlineShopPage() {
   }
 
   function closeAddMenu() {
-    if (addMenuRef.current) addMenuRef.current.open = false;
     setAddMenuOpen(false);
   }
 
@@ -155,64 +130,52 @@ export function OnlineShopPage() {
           onDelete={() => setDeleteMonths([...selected])}
           actionItems={
             <>
-              <details
-                ref={addMenuRef}
-                className="toolbar__transfer"
-                onToggle={(event) => setAddMenuOpen(event.currentTarget.open)}
+              <button
+                ref={addMenuTriggerRef}
+                type="button"
+                className="button toolbar__add toolbar__add-menu-trigger"
+                aria-expanded={addMenuOpen}
+                aria-label="Add"
+                aria-controls={addMenuId}
+                title="Add"
+                onClick={() => setAddMenuOpen((open) => !open)}
               >
-                <summary
-                  role="button"
-                  className="button toolbar__add toolbar__add-menu-trigger"
-                  aria-label="Add"
-                  aria-controls={addMenuId}
-                  aria-expanded={addMenuOpen}
-                  title="Add"
-                  onKeyDown={(event) => {
-                    if (
-                      (event.key === 'Enter' || event.key === ' ') &&
-                      !event.repeat &&
-                      addMenuRef.current
-                    ) {
-                      event.preventDefault();
-                      addMenuRef.current.open = !addMenuRef.current.open;
-                      setAddMenuOpen(addMenuRef.current.open);
-                    }
+                <span>Add</span>
+                <PlusIcon className="toolbar__add-menu-plus" aria-hidden="true" />
+                <ChevronDownIcon aria-hidden="true" />
+              </button>
+              <AnchoredPopup
+                triggerRef={addMenuTriggerRef}
+                open={addMenuOpen}
+                onClose={closeAddMenu}
+                className="toolbar__transfer-menu toolbar__add-menu"
+                id={addMenuId}
+                role="group"
+                ariaLabel="Add"
+                closeOnSelection
+              >
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  disabled={!channels.data?.some((channel) => channel.isOnline)}
+                  onClick={() => {
+                    closeAddMenu();
+                    setFormState('sale');
                   }}
                 >
-                  <span>Add</span>
-                  <PlusIcon className="toolbar__add-menu-plus" aria-hidden="true" />
-                  <ChevronDownIcon aria-hidden="true" />
-                </summary>
-                <div
-                  id={addMenuId}
-                  className="toolbar__transfer-menu toolbar__add-menu"
-                  hidden={!addMenuOpen}
-                  role="group"
-                  aria-label="Add"
+                  Sale
+                </button>
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  onClick={() => {
+                    closeAddMenu();
+                    setFormState('expense');
+                  }}
                 >
-                  <button
-                    type="button"
-                    className="button button--ghost"
-                    disabled={!channels.data?.some((channel) => channel.isOnline)}
-                    onClick={() => {
-                      closeAddMenu();
-                      setFormState('sale');
-                    }}
-                  >
-                    Sale
-                  </button>
-                  <button
-                    type="button"
-                    className="button button--ghost"
-                    onClick={() => {
-                      closeAddMenu();
-                      setFormState('expense');
-                    }}
-                  >
-                    Expense
-                  </button>
-                </div>
-              </details>
+                  Expense
+                </button>
+              </AnchoredPopup>
               <label className="online-shop-toolbar__currency">
                 <span>Show amounts in</span>
                 <Select

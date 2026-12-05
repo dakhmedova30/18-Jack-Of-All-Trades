@@ -693,8 +693,6 @@ code {
    part of the sidebar. */
 
 .account-menu {
-  position: fixed;
-  z-index: 1000;
   min-width: 15rem;
   display: flex;
   flex-direction: column;
@@ -788,8 +786,6 @@ code {
 
 /* Rendered into <body> (see NotificationBell), so it carries its own look. */
 .notification-panel {
-  position: fixed;
-  z-index: 1000;
   width: min(22rem, calc(100vw - 1rem));
   max-height: min(28rem, calc(100vh - 2rem));
   display: flex;
@@ -910,6 +906,16 @@ code {
   flex: 0 0 auto;
 }
 
+.anchored-popup {
+  position: fixed;
+  z-index: 1100;
+  box-sizing: border-box;
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 1rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 /* The passage being read aloud, outlined like keyboard focus. The bottom scroll margin
    keeps it clear of the fixed reader bar when it's scrolled into view. */
 .speech-reader-highlight {
@@ -976,7 +982,7 @@ code {
 }
 
 .toolbar .button,
-.toolbar__transfer > summary {
+.toolbar__transfer-trigger {
   box-sizing: border-box;
   height: 2.5rem;
   white-space: nowrap;
@@ -984,7 +990,7 @@ code {
 }
 
 .toolbar button:focus-visible,
-.toolbar summary:focus-visible {
+.toolbar__transfer-trigger:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
@@ -1032,17 +1038,12 @@ code {
   min-width: 5rem;
 }
 
-.toolbar__transfer > summary {
+.toolbar__transfer-trigger {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
   cursor: pointer;
-  list-style: none;
-}
-
-.toolbar__transfer > summary::-webkit-details-marker {
-  display: none;
 }
 
 .toolbar__filter-count {
@@ -1057,11 +1058,6 @@ code {
   font-size: 0.75rem;
 }
 
-.toolbar__transfer {
-  position: relative;
-  flex: 0 0 auto;
-}
-
 .toolbar__transfer-label {
   display: inline;
 }
@@ -1071,10 +1067,6 @@ code {
 }
 
 .toolbar__transfer-menu {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 0.4rem);
-  right: 0;
   padding: 0.5rem;
   border: var(--border-default) var(--color-border);
   border-radius: var(--radius);
@@ -1102,7 +1094,7 @@ code {
   transition: transform 160ms ease;
 }
 
-.toolbar__transfer[open] > .toolbar__add-menu-trigger svg {
+.toolbar__add-menu-trigger[aria-expanded='true'] > svg:last-child {
   transform: rotate(180deg);
 }
 
@@ -1278,10 +1270,6 @@ code {
 }
 
 /* Inventory's tag filter: a field-style trigger that opens a checklist below it. */
-.tag-filter {
-  position: relative;
-}
-
 .tag-filter__button {
   font: inherit;
   font-weight: 400;
@@ -1317,12 +1305,8 @@ code {
 }
 
 .tag-filter__panel {
-  position: absolute;
-  top: calc(100% + 0.5rem);
-  left: 0;
-  z-index: 20;
   width: max-content;
-  min-width: 12rem;
+  min-width: min(12rem, calc(100vw - 1rem));
   max-width: min(18rem, calc(100vw - 2rem));
   max-height: 18rem;
   overflow: hidden;
@@ -1468,7 +1452,7 @@ code {
     padding: 0;
   }
 
-  .toolbar__transfer > .toolbar__add-menu-trigger {
+  .toolbar__add-menu-trigger {
     width: 3rem;
     gap: 0.3rem;
   }
@@ -1499,20 +1483,13 @@ code {
     display: inline-flex;
   }
 
-  .toolbar__transfer > summary {
+  .toolbar__transfer-trigger {
     width: 2.5rem;
     padding: 0;
   }
 
   .toolbar__filters-trigger {
     padding: 0.4rem 0.55rem;
-  }
-
-  .toolbar__transfer-menu {
-    position: fixed;
-    top: auto;
-    right: 0.5rem;
-    bottom: 4rem;
   }
 
   .toolbar__selection {
@@ -1697,8 +1674,11 @@ code {
 /* ---------- Table ---------- */
 
 .table-wrap {
+  flex: 0 0 auto;
+  height: auto;
   min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
   transition: opacity 0.15s;
 }
 
@@ -1907,7 +1887,7 @@ code {
   display: grid;
   place-items: center;
   padding: 1rem;
-  z-index: 10;
+  z-index: 1200;
 }
 
 .modal {
@@ -3174,10 +3154,6 @@ code {
 
 /* A checkbox menu (Sales' channels, Expenses' tags): a button like the date fields that opens a
    list of checkboxes over whatever is below it. */
-.choice-menu {
-  position: relative;
-}
-
 .choice-menu__label {
   font-size: 0.8rem;
   font-weight: 600;
@@ -3221,11 +3197,6 @@ code {
 }
 
 .choice-menu__menu {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  z-index: 20;
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
@@ -3238,6 +3209,10 @@ code {
   border: var(--border-default) var(--color-border-chart);
   border-radius: var(--radius);
   box-shadow: 0 6px 18px hsl(var(--hue) 40% 10% / 0.18);
+}
+
+.choice-menu__popup {
+  width: max-content;
 }
 
 .analytics-filters__field .choice-menu__option {
@@ -4369,6 +4344,7 @@ textarea.settings-row__input {
 
   .sidebar__header-actions {
     flex-direction: row;
+    gap: 0.25rem;
   }
 
   .sidebar__nav {
@@ -4392,23 +4368,37 @@ textarea.settings-row__input {
   .sidebar-show-container {
     flex-direction: row;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.25rem;
     width: 100%;
     height: auto;
-    padding: 0.75rem 1rem;
-    overflow-x: auto;
+    min-width: 0;
+    padding: 0.35rem 0.4rem;
+    overflow-x: hidden;
   }
 
   .sidebar-rail--closed .sidebar__nav {
-    flex: 1;
+    flex: 1 1 auto;
     flex-wrap: nowrap;
-    justify-content: center;
+    justify-content: space-around;
+    min-width: 0;
+    gap: 0.1rem;
     margin-block: 0;
+  }
+
+  .sidebar-rail--closed .sidebar__nav > div {
+    min-width: 0;
+  }
+
+  .sidebar-rail--closed .sidebar__link {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0.25rem;
   }
 
   .sidebar-rail--closed .sidebar__account {
     margin-top: 0;
     margin-left: auto;
+    flex-shrink: 0;
   }
 
   .page {

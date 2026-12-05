@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { AnchoredPopup } from './AnchoredPopup';
 import { MoreIcon, PlusIcon, TrashIcon } from './icons';
 
 interface ToolbarProps {
@@ -30,7 +31,10 @@ export function Toolbar({
   activeFilterCount = 0,
 }: ToolbarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
   const filterPanelId = useId();
+  const transferMenuId = useId();
+  const transferTriggerRef = useRef<HTMLButtonElement>(null);
   const hasLayout = Boolean(search || onAdd || actionItems || transfer || filters);
 
   return (
@@ -70,19 +74,36 @@ export function Toolbar({
               </button>
             )}
             {transfer && (
-              <details className="toolbar__transfer">
-                <summary
-                  className="button button--ghost"
+              <>
+                <button
+                  ref={transferTriggerRef}
+                  type="button"
+                  className="button button--ghost toolbar__transfer-trigger"
                   aria-label="Import or export CSV"
+                  aria-controls={transferMenuId}
+                  aria-expanded={transferOpen}
                   title="Import or export CSV"
+                  onClick={() => setTransferOpen((open) => !open)}
                 >
                   <span className="toolbar__transfer-label">Import / Export</span>
                   <span className="toolbar__transfer-compact" aria-label="More actions">
                     <MoreIcon />
                   </span>
-                </summary>
-                <div className="toolbar__transfer-menu">{transfer}</div>
-              </details>
+                </button>
+                <AnchoredPopup
+                  triggerRef={transferTriggerRef}
+                  open={transferOpen}
+                  onOpen={() => setTransferOpen(true)}
+                  onClose={() => setTransferOpen(false)}
+                  className="toolbar__transfer-menu"
+                  id={transferMenuId}
+                  role="group"
+                  ariaLabel="Import or export CSV"
+                  closeOnSelection
+                >
+                  {transfer}
+                </AnchoredPopup>
+              </>
             )}
             {actionItems}
             {onAdd && (

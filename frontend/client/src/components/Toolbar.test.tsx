@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Toolbar } from './Toolbar';
 
@@ -59,5 +60,22 @@ describe('Toolbar', () => {
 
     fireEvent.click(filters);
     expect(filters).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('anchors CSV actions to the shared trigger and closes after an action or Escape', async () => {
+    const user = userEvent.setup();
+    render(<Toolbar transfer={<button type="button">Export CSV</button>} selectedCount={0} />);
+
+    const trigger = screen.getByRole('button', { name: 'Import or export CSV' });
+    await user.click(trigger);
+    expect(screen.getByRole('group', { name: 'Import or export CSV' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+    expect(screen.queryByRole('group', { name: 'Import or export CSV' })).not.toBeInTheDocument();
+
+    await user.click(trigger);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('group', { name: 'Import or export CSV' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 });
