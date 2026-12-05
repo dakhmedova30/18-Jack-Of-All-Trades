@@ -76,7 +76,10 @@ test('the channel menu narrows Sales Analytics to the ticked channels', async ({
   await filters.getByRole('button', { name: 'Channels All channels' }).click();
 
   // Only Online: no sales there.
-  await filters.getByRole('checkbox', { name: 'Online', exact: true }).check();
+  await page
+    .getByRole('group', { name: 'Channels' })
+    .getByRole('checkbox', { name: 'Online', exact: true })
+    .check();
   await expect(page.getByText(/^No Online sales /)).toBeVisible();
 
   // Reset unticks them all: every channel again.
@@ -104,8 +107,8 @@ test('the tag menu lists the tags expenses actually have', async ({ page }) => {
   await page.goto('/analytics/expenses');
   const { filters } = topRow(page);
   await filters.getByRole('button', { name: 'Tags All tags' }).click();
-  const options = filters.getByRole('checkbox');
+  const options = page.getByRole('group', { name: 'Tags' }).getByRole('checkbox');
   await expect(options).toHaveCount(2);
-  await expect(options.nth(0).locator('xpath=..')).toHaveText('All tags');
-  await expect(options.nth(1).locator('xpath=..')).toHaveText('supplies');
+  await expect(options.nth(0)).toHaveAccessibleName('All tags');
+  await expect(options.nth(1)).toHaveAccessibleName('supplies');
 });

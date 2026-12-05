@@ -5,11 +5,17 @@ import { ClosedSidebar } from './ClosedSidebar';
 import { Sidebar } from './Sidebar';
 
 export function AppLayout() {
+  const { pathname } = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(
     () => !window.matchMedia('(max-width: 720px)').matches,
   );
+  const [previousPathname, setPreviousPathname] = useState(pathname);
   const sidebarRailRef = useRef<HTMLDivElement>(null);
-  const { pathname } = useLocation();
+
+  if (previousPathname !== pathname) {
+    setPreviousPathname(pathname);
+    if (window.matchMedia('(max-width: 720px)').matches) setSidebarOpen(false);
+  }
 
   useEffect(() => {
     const mobileQuery = window.matchMedia('(max-width: 720px)');
@@ -41,10 +47,6 @@ export function AppLayout() {
       document.removeEventListener('keydown', closeOnEscape);
     };
   }, [sidebarOpen]);
-
-  useEffect(() => {
-    if (window.matchMedia('(max-width: 720px)').matches) setSidebarOpen(false);
-  }, [pathname]);
 
   return (
     <NotificationsProvider>

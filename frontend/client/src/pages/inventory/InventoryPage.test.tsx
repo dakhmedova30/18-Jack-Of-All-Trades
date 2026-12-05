@@ -155,9 +155,7 @@ describe('InventoryPage', () => {
     expect(transferTrigger).toHaveAttribute('aria-expanded', 'false');
     await user.click(within(dialog).getByRole('button', { name: 'Import CSV' }));
     await waitFor(() => expect(itemApi.updateItem).toHaveBeenCalledTimes(1));
-    await waitFor(() =>
-      expect(transferTrigger).toHaveAttribute('aria-expanded', 'false'),
-    );
+    await waitFor(() => expect(transferTrigger).toHaveAttribute('aria-expanded', 'false'));
     expect(itemApi.updateItem).toHaveBeenCalledWith(1, {
       name: 'Tea',
       unitPriceCents: 450,
@@ -182,9 +180,7 @@ describe('InventoryPage', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
-    expect(
-      screen.queryByRole('dialog', { name: 'Confirm CSV Import' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Confirm CSV Import' })).not.toBeInTheDocument();
     expect(transferTrigger).toHaveAttribute('aria-expanded', 'false');
   });
 

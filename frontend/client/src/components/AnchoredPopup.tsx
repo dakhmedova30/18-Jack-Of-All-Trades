@@ -75,16 +75,16 @@ export function AnchoredPopup({
   const closeRef = useRef(onClose);
   const openRef = useRef(onOpen);
   const [position, setPosition] = useState<PopupPosition | null>(null);
-  closeRef.current = onClose;
-  openRef.current = onOpen;
   const closePopup = useCallback(() => closeRef.current(), []);
   const openPopup = useCallback(() => openRef.current?.(), []);
 
   useLayoutEffect(() => {
-    if (!open) {
-      setPosition(null);
-      return;
-    }
+    closeRef.current = onClose;
+    openRef.current = onOpen;
+  }, [onClose, onOpen]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
 
     const trigger = triggerRef.current;
     const popup = popupRef.current;

@@ -137,9 +137,7 @@ describe('record detail table layout', () => {
     const expensesTable = screen.getByRole('table', { name: 'Expenses' });
     expect(salesTable.querySelector('tbody')?.textContent).toBe('');
     expect(screen.getByText('No commission sales yet').closest('.table-wrap')).toBeNull();
-    expect(screen.getByRole('group', { name: 'Sales totals' })).toHaveTextContent(
-      'Total revenue',
-    );
+    expect(screen.getByRole('group', { name: 'Sales totals' })).toHaveTextContent('Total revenue');
     expect(screen.getByRole('group', { name: 'Sales totals' })).toHaveTextContent('Tips');
     expect(expensesTable.querySelector('tbody')?.textContent).toBe('');
     expect(screen.getByText('No commission expenses yet').closest('.table-wrap')).toBeNull();

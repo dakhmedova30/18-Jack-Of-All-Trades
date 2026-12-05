@@ -156,7 +156,9 @@ export function MiscellaneousDetailPage() {
           />
         }
         loading={sales.loading && Boolean(sales.data)}
-        emptyMessage={sales.data && saleRows.length === 0 ? 'No miscellaneous sales yet' : undefined}
+        emptyMessage={
+          sales.data && saleRows.length === 0 ? 'No miscellaneous sales yet' : undefined
+        }
         totals={
           info
             ? [
