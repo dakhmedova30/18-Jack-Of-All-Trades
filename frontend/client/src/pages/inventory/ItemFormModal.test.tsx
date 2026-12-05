@@ -11,7 +11,7 @@ import { ItemFormModal } from './ItemFormModal';
 // a range hint, so fields are found by their accessible name rather than the label's full text.
 const nameField = () => screen.getByRole('textbox', { name: 'Name' });
 const qtyField = () => screen.getByRole('textbox', { name: 'Qty' });
-const priceField = () => screen.getByRole('textbox', { name: /^Price \(CAD\)/ });
+const priceField = () => screen.getByRole('textbox', { name: /^Unit price \(CAD\)/ });
 
 // The form shows prices in the account's currency, read through the login provider.
 vi.mock('../../api/auth', () => ({

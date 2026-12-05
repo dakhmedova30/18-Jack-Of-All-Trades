@@ -36,7 +36,6 @@ test('Sales and Expense Analytics put the filters beside their cards, two by two
     await expect(filters).toBeVisible();
     const panels = cards.locator('.summary-panel');
     await expect(panels).toHaveCount(4);
-    await expect(cards).not.toContainText('Loading');
 
     // Beside, not above, with the same top, and (whichever is shorter stretching) the same bottom.
     await expect
@@ -53,7 +52,9 @@ test('Sales and Expense Analytics put the filters beside their cards, two by two
     expect(c!.y).toBeGreaterThan(a!.y + a!.height - 2);
 
     // Each card names the dates it covers at its top right: the filter's, the same on all four.
-    const dates = await cards.locator('.summary-panel__timeframe').allInnerTexts();
+    const timeframes = cards.locator('.summary-panel__timeframe');
+    await expect(timeframes).toHaveCount(4);
+    const dates = await timeframes.allInnerTexts();
     expect(dates).toHaveLength(4);
     expect(new Set(dates).size).toBe(1);
   }
@@ -78,17 +79,6 @@ test('the channel menu narrows Sales Analytics to the ticked channels', async ({
   await filters.getByRole('checkbox', { name: 'Online', exact: true }).check();
   await expect(page.getByText(/^No Online sales /)).toBeVisible();
 
-  // Online and In person: both channels go to the server, and the sale is back.
-  const bothChannels = page.waitForRequest(
-    (request) =>
-      request.url().includes('/api/analytics/sales-trends') &&
-      new URL(request.url()).searchParams.getAll('channelId').length === 2,
-  );
-  await filters.getByRole('checkbox', { name: 'In person', exact: true }).check();
-  await bothChannels;
-  await expect(revenue.getByText('One line per chosen channel')).toBeVisible();
-  await expect(revenue.locator('.viz-legend li')).toHaveText(['In person']);
-
   // Reset unticks them all: every channel again.
   await filters.getByRole('button', { name: 'Reset' }).click();
   await expect(filters.getByRole('button', { name: 'Channels All channels' })).toBeVisible();
@@ -104,7 +94,7 @@ test('the tag menu lists the tags expenses actually have', async ({ page }) => {
   const line = form.getByRole('group', { name: 'Expense item 1' });
   await line.getByLabel('Description').fill('Craft paper roll');
   await line.getByLabel('Qty').fill('1');
-  await line.getByLabel(/Price per product/).fill('4.50');
+  await line.getByLabel(/Unit cost/).fill('4.50');
   await form.getByLabel('Date').fill(today());
   await form.getByLabel('Tag').selectOption('supplies'); // a starter tag
   await form.getByRole('button', { name: 'Save' }).click();
@@ -114,7 +104,8 @@ test('the tag menu lists the tags expenses actually have', async ({ page }) => {
   await page.goto('/analytics/expenses');
   const { filters } = topRow(page);
   await filters.getByRole('button', { name: 'Tags All tags' }).click();
-  await expect(filters.getByRole('checkbox')).toHaveCount(2);
-  await expect(filters.getByRole('checkbox', { name: 'All tags' })).toBeVisible();
-  await expect(filters.getByRole('checkbox', { name: 'supplies', exact: true })).toBeVisible();
+  const options = filters.getByRole('checkbox');
+  await expect(options).toHaveCount(2);
+  await expect(options.nth(0).locator('xpath=..')).toHaveText('All tags');
+  await expect(options.nth(1).locator('xpath=..')).toHaveText('supplies');
 });

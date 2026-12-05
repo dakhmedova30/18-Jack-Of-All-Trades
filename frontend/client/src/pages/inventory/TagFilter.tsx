@@ -96,40 +96,42 @@ export function TagFilter({ value, onChange }: TagFilterProps) {
           role="group"
           aria-label="Filter items by tag"
         >
-          {error && (
-            <p className="field-error" role="alert">
-              {error}
-            </p>
-          )}
-          {!error && tags === null && <p className="muted">Loading…</p>}
-          {!error && tags !== null && options.length === 0 && (
-            <p className="muted">No tags yet. Tag your items to filter by them.</p>
-          )}
-          {options.length > 0 && (
-            <ul className="tag-filter__list">
-              {options.map((option) => (
-                <li key={option.name}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={value.includes(option.name)}
-                      onChange={(event) => toggleTag(option.name, event.target.checked)}
-                      aria-label={`${option.name} (${option.itemCount} ${option.itemCount === 1 ? 'item' : 'items'})`}
-                    />
-                    <span>{option.name}</span>
-                    <span className="muted" aria-hidden="true">
-                      {option.itemCount}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          )}
-          {value.length > 0 && (
-            <button type="button" className="link-button" onClick={() => onChange([])}>
-              Clear
-            </button>
-          )}
+          <div className="tag-filter__panel-scroll">
+            {error && (
+              <p className="field-error" role="alert">
+                {error}
+              </p>
+            )}
+            {!error && tags === null && <p className="muted">Loading…</p>}
+            {!error && tags !== null && options.length === 0 && (
+              <p className="muted">No tags yet. Tag your items to filter by them.</p>
+            )}
+            {options.length > 0 && (
+              <ul className="tag-filter__list">
+                {options.map((option) => (
+                  <li key={option.name}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={value.includes(option.name)}
+                        onChange={(event) => toggleTag(option.name, event.target.checked)}
+                        aria-label={`${option.name} (${option.itemCount} ${option.itemCount === 1 ? 'item' : 'items'})`}
+                      />
+                      <span>{option.name}</span>
+                      <span className="muted" aria-hidden="true">
+                        {option.itemCount}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {value.length > 0 && (
+              <button type="button" className="link-button" onClick={() => onChange([])}>
+                Clear
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

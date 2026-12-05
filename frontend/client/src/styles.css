@@ -266,12 +266,112 @@ code {
   border-radius: 4px;
 }
 
-select {
+:where(
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+      [type='color']
+    ):not([type='hidden']):not([type='submit']):not([type='button']):not([type='reset']):not(
+      [type='image']
+    ),
+  .shared-select
+) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.65rem;
+  border: var(--border-default) var(--color-border-strong);
+  border-radius: var(--radius);
+  background-color: var(--color-bg-solid);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.shared-select {
+  appearance: none;
+  padding-right: 2rem;
   text-overflow: ellipsis;
+}
+
+.shared-select,
+.tag-filter__button {
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-muted) 50%),
+    linear-gradient(135deg, var(--color-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 12px) 50%,
+    calc(100% - 8px) 50%;
+  background-repeat: no-repeat;
+  background-size: 4px 4px;
+}
+
+:where(
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+      [type='color']
+    ):not([type='hidden']):not([type='submit']):not([type='button']):not([type='reset']):not(
+      [type='image']
+    )
+)::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
+}
+
+:where(
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+        [type='color']
+      ):not([type='hidden']):not([type='submit']):not([type='button']):not([type='reset']):not(
+        [type='image']
+      ),
+    .shared-select
+  ):not(:disabled):hover {
+  border-color: var(--color-primary);
+}
+
+:where(
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+      [type='color']
+    ):not([type='hidden']):not([type='submit']):not([type='button']):not([type='reset']):not(
+      [type='image']
+    ),
+  .shared-select
+):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+:where(
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+      [type='color']
+    ):not([type='hidden']):not([type='submit']):not([type='button']):not([type='reset']):not(
+      [type='image']
+    ),
+  .shared-select
+)[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+:where(
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+      [type='color']
+    ):not([type='hidden']):not([type='submit']):not([type='button']):not([type='reset']):not(
+      [type='image']
+    ),
+  .shared-select
+):disabled {
+  background-color: var(--color-surface-alt);
+  color: var(--color-muted);
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .muted {
   color: var(--color-muted);
+}
+
+@layer base {
+  select,
+  select option {
+    background-color: var(--color-bg-solid);
+    color: var(--color-text);
+  }
 }
 
 /* ==========================================================================
@@ -793,12 +893,7 @@ select {
 }
 
 .speech-reader__rate select {
-  padding: 0.35rem;
-  border: var(--border-default) var(--color-border-strong);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
+  flex: 0 0 auto;
 }
 
 /* The passage being read aloud, outlined like keyboard focus. The bottom scroll margin
@@ -838,16 +933,166 @@ select {
 
 .toolbar {
   display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.toolbar__layout {
+  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.toolbar__search {
+  flex: 1 1 auto;
+  min-width: 200px;
+}
+
+.toolbar__search .search {
+  width: 100%;
 }
 
 .toolbar__actions {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.5rem;
+  flex: 0 0 auto;
+}
+
+.toolbar .button,
+.toolbar__transfer > summary {
+  box-sizing: border-box;
+  height: 2.5rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.toolbar button:focus-visible,
+.toolbar summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.toolbar__add {
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.toolbar__transfer > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.toolbar__transfer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.toolbar__filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.2rem;
+  border-radius: 999px;
+  background: var(--color-surface-alt);
+  font-size: 0.75rem;
+}
+
+.toolbar__transfer {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.toolbar__transfer-label {
+  display: inline;
+}
+
+.toolbar__transfer-compact {
+  display: none;
+}
+
+.toolbar__transfer-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  padding: 0.5rem;
+  border: var(--border-default) var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 14%);
+}
+
+.toolbar__filters-trigger.is-active,
+.toolbar__filters-trigger[aria-expanded='true'] {
+  background: var(--color-surface-alt);
+  border-color: var(--color-primary);
+}
+
+.toolbar__filters-trigger {
+  flex: 0 0 auto;
+}
+
+.toolbar__filter-panel {
+  width: 100%;
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-height 240ms ease,
+    opacity 180ms ease,
+    visibility 240ms;
+  visibility: hidden;
+}
+
+.toolbar__filter-panel.is-open {
+  max-height: 30rem;
+  opacity: 1;
+  visibility: visible;
+  overflow: visible;
+  position: relative;
+  z-index: 5;
+}
+
+.toolbar__filter-panel-inner {
+  padding: 0.75rem;
+  border: var(--border-default) var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-alt);
+}
+
+.toolbar__selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: var(--border-default) var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-alt);
+}
+
+.toolbar__selection-count {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toolbar__profile-compact {
+  display: none;
+}
+
+.button--danger-outline {
+  background: transparent;
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+  margin-left: 0.25rem;
 }
 
 .csv-transfer {
@@ -855,24 +1100,24 @@ select {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.5rem;
-  width: 14.5rem;
-  flex: 0 0 14.5rem;
-}
-
-.csv-transfer--export-only {
-  width: 7rem;
-  flex-basis: 7rem;
+  width: auto;
 }
 
 .csv-transfer__buttons {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
 }
 
 .csv-transfer__buttons .button {
-  width: 7rem;
-  flex: 0 0 7rem;
+  width: 100%;
+  justify-content: flex-start;
+  height: 2.5rem;
+  padding-right: 1rem;
+  padding-left: 1rem;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .csv-transfer > .muted,
@@ -895,10 +1140,11 @@ select {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: var(--color-search);
+  min-height: 2.5rem;
+  background: var(--color-bg-solid);
   border: var(--border-default) var(--color-border-strong);
-  border-radius: 999px;
-  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius);
+  padding: 0 0.65rem;
   width: min(320px, 100%);
 }
 
@@ -907,17 +1153,33 @@ select {
   outline-offset: 1px;
 }
 
+.search:not(:focus-within):hover {
+  border-color: var(--color-primary);
+}
+
 .search input {
   border: none;
   background: transparent;
-  outline: none;
+  border-radius: 0;
+  min-height: 0;
+  padding: 0;
   flex: 1;
   font: inherit;
   color: inherit;
 }
 
-.toolbar__filters,
+.search input:focus-visible {
+  outline: none;
+}
+
 .sales-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.inventory-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -934,16 +1196,11 @@ select {
 
 .filter-field select,
 .filter-field input {
-  font: inherit;
+  box-sizing: border-box;
   font-weight: 400;
-  color: inherit;
-  background: var(--color-search);
-  border: var(--border-default) var(--color-border-strong);
-  border-radius: 999px;
-  padding: 0.4rem 0.75rem;
 }
 
-/* Inventory's tag filter: a pill like the filter selects, opening a checklist below it. */
+/* Inventory's tag filter: a field-style trigger that opens a checklist below it. */
 .tag-filter {
   position: relative;
 }
@@ -952,10 +1209,11 @@ select {
   font: inherit;
   font-weight: 400;
   color: inherit;
-  background: var(--color-search);
+  background-color: var(--color-bg-solid);
   border: var(--border-default) var(--color-border-strong);
-  border-radius: 999px;
-  padding: 0.4rem 0.75rem;
+  border-radius: var(--radius);
+  min-height: 2.5rem;
+  padding: 0.4rem 2rem 0.4rem 0.65rem;
   min-width: 8rem;
   max-width: 14rem;
   text-align: left;
@@ -963,6 +1221,22 @@ select {
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.tag-filter__button:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.tag-filter__button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.tag-filter__button:disabled {
+  background-color: var(--color-surface-alt);
+  color: var(--color-muted);
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .tag-filter__panel {
@@ -974,14 +1248,20 @@ select {
   min-width: 12rem;
   max-width: min(18rem, calc(100vw - 2rem));
   max-height: 18rem;
-  overflow-y: auto;
-  padding: 0.5rem;
+  overflow: hidden;
+  padding: 0;
   font-weight: 400;
   background: var(--color-surface);
   color: var(--color-text);
   border: var(--border-default) var(--color-border-chart);
   border-radius: 10px;
   box-shadow: var(--shadow-popover);
+}
+
+.tag-filter__panel-scroll {
+  max-height: inherit;
+  overflow-y: auto;
+  padding: 0.5rem;
 }
 
 .tag-filter__panel p {
@@ -998,7 +1278,8 @@ select {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.35rem 0.5rem;
+  min-height: 40px;
+  padding: 0 0.5rem;
   border-radius: var(--radius);
   cursor: pointer;
 }
@@ -1017,7 +1298,8 @@ select {
   margin: 0.25rem 0.5rem;
 }
 
-.sales-filters__clear {
+.sales-filters__clear,
+.filter-reset {
   font-size: 0.85rem;
   padding-bottom: 0.5rem;
 }
@@ -1067,6 +1349,109 @@ select {
 .button--danger {
   background: var(--color-danger);
   border-color: var(--color-danger);
+}
+
+@media (min-width: 640px) and (max-width: 767px) {
+  .toolbar__transfer-label {
+    display: none;
+  }
+
+  .toolbar__transfer-compact {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 639px) {
+  .toolbar__layout {
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .toolbar__search {
+    min-width: 200px;
+  }
+
+  .toolbar__actions {
+    gap: 0.25rem;
+  }
+
+  .toolbar__add {
+    width: 2.5rem;
+    padding: 0;
+  }
+
+  .toolbar__add > span {
+    display: none;
+  }
+
+  .toolbar__add svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .toolbar__transfer-label {
+    display: none;
+  }
+
+  .toolbar__transfer-compact {
+    display: inline-flex;
+  }
+
+  .toolbar__transfer > summary {
+    width: 2.5rem;
+    padding: 0;
+  }
+
+  .toolbar__filters-trigger {
+    padding: 0.4rem 0.55rem;
+  }
+
+  .toolbar__transfer-menu {
+    position: fixed;
+    top: auto;
+    right: 0.5rem;
+    bottom: 4rem;
+  }
+
+  .toolbar__selection {
+    position: fixed;
+    z-index: 30;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    flex-wrap: nowrap;
+    width: auto;
+    padding: 0.65rem 0.75rem calc(0.65rem + env(safe-area-inset-bottom));
+    border-radius: var(--radius) var(--radius) 0 0;
+    box-shadow: 0 -0.5rem 1.5rem rgb(0 0 0 / 12%);
+  }
+
+  .toolbar__selection-count {
+    margin-right: auto;
+  }
+
+  .toolbar__profile-label {
+    display: none;
+  }
+
+  .toolbar__profile-compact {
+    display: inline;
+  }
+
+  .toolbar__selection .button {
+    padding: 0.45rem 0.55rem;
+    font-size: 0.85rem;
+  }
+
+  .button--danger-outline {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbar__filter-panel {
+    transition: none;
+  }
 }
 
 .icon-button {
@@ -1437,9 +1822,6 @@ select {
 
 .form-row:focus-within {
   border-bottom-color: var(--color-border-strong);
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-  border-radius: 2px;
 }
 
 .form-row label,
@@ -1455,14 +1837,8 @@ select {
   font-weight: 400;
 }
 
-.form-row input {
-  border: none;
+.form-row input[type='number'] {
   text-align: right;
-  font: inherit;
-  color: inherit;
-  padding: 0.15rem 0;
-  outline: none;
-  background: transparent;
 }
 
 .form-row input::placeholder,
@@ -1487,6 +1863,23 @@ select {
   color: var(--color-muted);
 }
 
+.discount-form .form-row__control > .item-form__size {
+  width: 100%;
+}
+
+.discount-form__tier-control {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.discount-form__tier-control input {
+  min-width: 0;
+  flex: 1;
+}
+
 /* SelectWithAddRow: a dropdown, or the inline "New …" input that replaces it. */
 .select-add {
   display: flex;
@@ -1497,20 +1890,15 @@ select {
   width: 100%;
 }
 
-.select-add select,
-.select-add input {
-  font: inherit;
-  padding: 0.3rem 0.4rem;
-  border: var(--border-default) var(--color-border);
-  border-radius: 4px;
-  background: var(--color-bg);
-  min-width: 0;
+.select-add .shared-select {
+  flex: 0 1 auto;
 }
 
 .select-add input {
   flex: 1;
   min-width: 8rem;
   text-align: left;
+  background-color: var(--color-bg-solid);
 }
 
 .select-add__add {
@@ -1608,23 +1996,22 @@ select {
 }
 
 .expense-report-controls {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  align-items: end;
-  gap: 0.75rem;
-  margin-block: 1rem;
-}
-
-.expense-report-controls .form-row {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
   margin: 0;
 }
 
-.expense-report-controls .form-row select,
-.expense-report-controls .form-row input {
+.expense-report-controls .filter-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: min(100%, 10rem);
+}
+
+.expense-report-controls .filter-field select,
+.expense-report-controls .filter-field input {
   width: 100%;
   min-width: 0;
 }
@@ -1652,17 +2039,6 @@ select {
 .sale-line__field label {
   font-size: 0.78rem;
   color: var(--color-muted);
-}
-
-.sale-line__field select,
-.sale-line__field input {
-  font: inherit;
-  color: inherit;
-  padding: 0.3rem 0.4rem;
-  border: var(--border-default) var(--color-border);
-  border-radius: 4px;
-  background: var(--color-surface);
-  min-width: 0;
 }
 
 .sale-line__field--qty input {
@@ -1836,6 +2212,11 @@ select {
 
 /* ---------- Home ---------- */
 
+.home {
+  container-name: home-dashboard;
+  container-type: inline-size;
+}
+
 .home-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -1855,7 +2236,6 @@ select {
 
 .home-cards {
   display: grid;
-  /* Two big cards per row; one per row on narrow screens (see the 720px breakpoint). */
   grid-template-columns: repeat(2, minmax(0, 1fr));
   /* Every row as tall as the tallest, so all four cards are the same size. */
   grid-auto-rows: 1fr;
@@ -1863,11 +2243,19 @@ select {
   margin-top: 1.5rem;
 }
 
+@container home-dashboard (max-width: 49.5rem) {
+  .home-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .home-card {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
   min-width: 0;
+  container-name: home-card;
+  container-type: inline-size;
   padding: 1.5rem;
   border: var(--border-default) var(--color-border);
   border-radius: 12px;
@@ -1887,14 +2275,17 @@ select {
 
 .home-card__header {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
 }
 
 .home-card__title {
+  min-width: 0;
   font-size: 1.6rem;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* "Last 30 days", "Most recent": what period the card's preview covers. Analytics' totals and the
@@ -1910,6 +2301,13 @@ select {
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.home-card__timeframe {
+  max-width: 100%;
+  flex-shrink: 1;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .home-card__preview {
@@ -1964,15 +2362,59 @@ select {
 }
 
 .home-activity__label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .home-activity__amount {
+  justify-self: end;
+  min-width: max-content;
   white-space: nowrap;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+@container home-card (max-width: 25rem) {
+  .home-card__header {
+    gap: 0.5rem;
+  }
+
+  .home-activity__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'label amount'
+      'date amount';
+    align-items: center;
+    gap: 0.1rem 0.75rem;
+    padding-block: 0.1rem;
+  }
+
+  .home-activity__label {
+    grid-area: label;
+  }
+
+  .home-activity__date {
+    grid-area: date;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .home-activity__amount {
+    grid-area: amount;
+    grid-row: 1 / span 2;
+  }
+}
+
+@container home-dashboard (max-width: 24rem) {
+  .home-card {
+    padding: 1rem;
+  }
+
+  .home-card__preview {
+    padding: 0.6rem;
+  }
 }
 
 .home-activity__amount--income {
@@ -2029,9 +2471,11 @@ select {
 }
 
 .home-seller__name {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-family: var(--font-header);
   font-size: 1.3rem;
   font-weight: 700;
@@ -2051,22 +2495,27 @@ select {
 /* Analytics: the Revenue Overview chart, axis titles, and the legend on the right. */
 .home-chart {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 9rem);
+  grid-template-areas: 'y-title plot legend';
   align-items: center;
   gap: 0.6rem;
   width: 100%;
 }
 
 .home-chart__plot {
+  grid-area: plot;
   display: flex;
   flex-direction: column;
   align-items: center;
   min-width: 0;
 }
 
+.home-chart__plot .chart-fit {
+  width: 100%;
+}
+
 .home-chart__plot .viz {
   width: 100%;
-  max-height: 245px;
 }
 
 /* Bigger axis numbers and dates than the full-size charts on the Analytics page. */
@@ -2082,6 +2531,7 @@ select {
 }
 
 .home-chart__y-title {
+  grid-area: y-title;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   font-size: 1.05rem;
@@ -2089,9 +2539,11 @@ select {
 }
 
 .home-chart__legend {
+  grid-area: legend;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+  min-width: 0;
   max-width: 9rem;
 }
 
@@ -2105,6 +2557,43 @@ select {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.home-chart .chart-fit .viz-label:not(.viz-label--bar) {
+  font-size: 13px;
+}
+
+@container home-card (max-width: 25rem) {
+  .home-chart {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'y-title'
+      'plot'
+      'legend';
+    gap: 0.35rem;
+  }
+
+  .home-chart__y-title {
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+
+  .home-chart__x-title {
+    display: none;
+  }
+
+  .home-chart__legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    max-width: none;
+  }
+
+  .home-chart__legend .viz-legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.8rem;
+  }
 }
 
 /* ---------- Summary panels & ranked lists (Inventory, Sales, Expenses) ---------- */
@@ -2278,7 +2767,22 @@ select {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1.5rem;
+  gap: 1rem;
+}
+
+.analytics-header__description {
+  flex: 1;
+  min-width: 0;
+  max-width: 65ch;
+}
+
+.analytics-header__actions {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.analytics-header__actions .csv-transfer {
+  flex-shrink: 0;
 }
 
 /* Links to the deeper Analytics pages, under the header. */
@@ -2496,26 +3000,6 @@ select {
 .analytics-filters__field label {
   font-size: 0.8rem;
   font-weight: 600;
-}
-
-.analytics-filters__field input,
-.analytics-filters__field select {
-  font: inherit;
-  color: inherit;
-  padding: 0.35rem 0.5rem;
-  border: var(--border-default) var(--color-border-strong);
-  border-radius: var(--radius);
-  background: var(--color-bg-solid);
-}
-
-.analytics-filters__field input:focus,
-.analytics-filters__field select:focus {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 1px;
-}
-
-.analytics-filters__field input[aria-invalid='true'] {
-  border-color: var(--color-danger);
 }
 
 .analytics-filters__field .field-error,
@@ -2988,10 +3472,6 @@ select {
 .settings-row__input {
   flex: 1;
   min-width: 0;
-  padding: 0.4rem 0.6rem;
-  border: var(--border-default) var(--color-border);
-  border-radius: var(--radius);
-  font: inherit;
 }
 
 .settings-row__input--short {
@@ -3380,7 +3860,7 @@ textarea.settings-row__input {
   flex: 0 0 auto;
 }
 
-.sale-item-row select {
+.sale-item-row .shared-select {
   min-width: 12rem;
   flex: 2 1 12rem;
 }
@@ -3732,7 +4212,11 @@ textarea.settings-row__input {
   }
 
   .expense-report-controls {
-    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .expense-report-controls .filter-field {
+    flex-basis: 100%;
   }
 
   .sale-line__index {
@@ -3743,14 +4227,10 @@ textarea.settings-row__input {
     text-align: left;
   }
 
-  /* ---------- Home: one card per row ---------- */
+  /* ---------- Home ---------- */
 
   .home-header__title {
     font-size: 1.9rem;
-  }
-
-  .home-cards {
-    grid-template-columns: 1fr;
   }
 
   /* ---------- Summary panels ---------- */
@@ -3766,9 +4246,39 @@ textarea.settings-row__input {
     align-items: stretch;
   }
 
+  .analytics-header__actions {
+    align-self: flex-start;
+  }
+
+  .analytics-header__actions {
+    align-self: flex-start;
+  }
+
   .analytics-stats,
   .analytics-sections {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767px) {
+  .analytics-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .analytics-header__actions {
+    align-self: flex-start;
+  }
+}
+
+@media (max-width: 767px) {
+  .analytics-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .analytics-header__actions {
+    align-self: flex-start;
   }
 }
 

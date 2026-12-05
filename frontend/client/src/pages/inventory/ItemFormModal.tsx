@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, getErrorMessage } from '../../api/http';
 import { listItemTags } from '../../api/items';
 import { Modal } from '../../components/Modal';
+import { Select } from '../../components/Select';
 import { SelectWithAddRow } from '../../components/SelectWithAddRow';
 import { useCurrency } from '../../hooks/useCurrency';
 import {
@@ -254,7 +255,7 @@ export function ItemFormModal({ item, onCancel, onSubmit }: ItemFormModalProps) 
               placeholder="Height"
               aria-label="Height"
             />
-            <select
+            <Select
               aria-label="Size unit"
               value={sizeUnit}
               onChange={(event) => {
@@ -267,12 +268,12 @@ export function ItemFormModal({ item, onCancel, onSubmit }: ItemFormModalProps) 
                   {unit}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </FormRow>
 
         <FormRow label="Currency" htmlFor="item-currency">
-          <select
+          <Select
             id="item-currency"
             value={currency}
             onChange={(event) => {
@@ -285,11 +286,11 @@ export function ItemFormModal({ item, onCancel, onSubmit }: ItemFormModalProps) 
                 {code}
               </option>
             ))}
-          </select>
+          </Select>
         </FormRow>
 
         <FormRow
-          label={`Price (${currency})`}
+          label={`Unit price (${currency})`}
           hint={`0.00–${MAX_AMOUNT_DISPLAY}`}
           htmlFor="item-unitPrice"
           error={errors.unitPrice}

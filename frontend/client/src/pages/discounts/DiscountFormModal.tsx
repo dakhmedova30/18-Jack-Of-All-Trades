@@ -3,6 +3,7 @@ import { listDiscountAppliesTo } from '../../api/discounts';
 import { ApiError, getErrorMessage } from '../../api/http';
 import { FormRow } from '../../components/FormRow';
 import { Modal } from '../../components/Modal';
+import { Select } from '../../components/Select';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useLoad } from '../../hooks/useLoad';
 import {
@@ -192,7 +193,12 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
         </>
       }
     >
-      <form id="discount-form" className="item-form" onSubmit={handleSubmit} noValidate>
+      <form
+        id="discount-form"
+        className="item-form discount-form"
+        onSubmit={handleSubmit}
+        noValidate
+      >
         <div className="form-row">
           <span className="form-row__label">ID</span>
           <span className="form-row__static">{discount?.id ?? 'Assigned on save'}</span>
@@ -206,23 +212,24 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
             placeholder="Buy 2 get 1 free"
             aria-invalid={errors.name ? true : undefined}
             aria-describedby={errors.name ? 'discount-name-error' : undefined}
+            required
             onChange={(event) => touch(setName)(event.target.value)}
           />
         </FormRow>
 
         <FormRow label="Type" htmlFor="discount-isCharge">
-          <select
+          <Select
             id="discount-isCharge"
             value={isCharge ? 'charge' : 'discount'}
             onChange={(event) => touch(setIsCharge)(event.target.value === 'charge')}
           >
             <option value="discount">Discount (takes money off)</option>
             <option value="charge">Charge (adds money)</option>
-          </select>
+          </Select>
         </FormRow>
 
         <FormRow label="Applicable to" htmlFor="discount-appliesTo">
-          <select
+          <Select
             id="discount-appliesTo"
             value={appliesTo}
             onChange={(event) => touch(setAppliesTo)(event.target.value)}
@@ -235,11 +242,11 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
                 {tag}
               </option>
             ))}
-          </select>
+          </Select>
         </FormRow>
 
         <FormRow label="Kind" htmlFor="discount-kind">
-          <select
+          <Select
             id="discount-kind"
             value={kind}
             onChange={(event) => touch(setKind)(event.target.value as DiscountKind)}
@@ -249,11 +256,11 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
                 {KIND_LABELS[option]}
               </option>
             ))}
-          </select>
+          </Select>
         </FormRow>
 
         <FormRow label="Currency" htmlFor="discount-currency">
-          <select
+          <Select
             id="discount-currency"
             value={currency}
             onChange={(event) => touch(setCurrency)(event.target.value as CurrencyCode)}
@@ -263,7 +270,7 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
                 {code}
               </option>
             ))}
-          </select>
+          </Select>
         </FormRow>
 
         {kind === 'PRESET' && (
@@ -276,6 +283,7 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
                 placeholder="2"
                 aria-invalid={errors.buyCount ? true : undefined}
                 aria-describedby={errors.buyCount ? 'discount-buy-error' : undefined}
+                required
                 onChange={(event) => touch(setBuyCount)(event.target.value)}
               />
             </FormRow>
@@ -287,6 +295,7 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
                 placeholder="1"
                 aria-invalid={errors.getCount ? true : undefined}
                 aria-describedby={errors.getCount ? 'discount-get-error' : undefined}
+                required
                 onChange={(event) => touch(setGetCount)(event.target.value)}
               />
             </FormRow>
@@ -299,14 +308,14 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
               label={kind === 'PRESET' ? 'The extra items are' : 'Value type'}
               htmlFor="discount-valueType"
             >
-              <select
+              <Select
                 id="discount-valueType"
                 value={valueType}
                 onChange={(event) => touch(setValueType)(event.target.value as DiscountValueType)}
               >
                 <option value="PERCENT">Percentage</option>
                 <option value="AMOUNT">Amount</option>
-              </select>
+              </Select>
             </FormRow>
             <FormRow label={valueLabel} htmlFor="discount-value" error={errors.value} required>
               <input
@@ -316,6 +325,7 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
                 placeholder={valueType === 'PERCENT' ? '10' : '2.50'}
                 aria-invalid={errors.value ? true : undefined}
                 aria-describedby={errors.value ? 'discount-value-error' : undefined}
+                required
                 onChange={(event) => touch(setValue)(event.target.value)}
               />
             </FormRow>
@@ -324,41 +334,60 @@ export function DiscountFormModal({ discount, onCancel, onSubmit }: DiscountForm
 
         {kind === 'PER_AMOUNT' && (
           <div className="form-row">
-            <span className="form-row__label">Price breaks</span>
+            <label className="form-row__label" htmlFor="discount-break-1-count">
+              Price breaks
+              <span className="required-marker" aria-hidden="true">
+                {' '}
+                *
+              </span>
+            </label>
             <div className="form-row__control">
               {tiers.map((row, index) => (
                 <div key={index} className="item-form__size">
-                  <input
-                    aria-label={`Break ${index + 1} count`}
-                    inputMode="numeric"
-                    placeholder="Count"
-                    value={row.count}
-                    aria-invalid={errors.tiers ? true : undefined}
-                    aria-describedby={errors.tiers ? 'discount-tiers-error' : undefined}
-                    onChange={(event) =>
-                      touch(setTiers)(
-                        tiers.map((entry, i) =>
-                          i === index ? { ...entry, count: event.target.value } : entry,
-                        ),
-                      )
-                    }
-                  />
+                  <div className="discount-form__tier-control">
+                    <input
+                      id={`discount-break-${index + 1}-count`}
+                      aria-label={`Break ${index + 1} count`}
+                      inputMode="numeric"
+                      placeholder="Count"
+                      value={row.count}
+                      required
+                      aria-invalid={errors.tiers ? true : undefined}
+                      aria-describedby={errors.tiers ? 'discount-tiers-error' : undefined}
+                      onChange={(event) =>
+                        touch(setTiers)(
+                          tiers.map((entry, i) =>
+                            i === index ? { ...entry, count: event.target.value } : entry,
+                          ),
+                        )
+                      }
+                    />
+                    <span className="required-marker" aria-hidden="true">
+                      *
+                    </span>
+                  </div>
                   <span aria-hidden="true">for</span>
-                  <input
-                    aria-label={`Break ${index + 1} price (${currency})`}
-                    inputMode="decimal"
-                    placeholder={`Price (${currency})`}
-                    value={row.price}
-                    aria-invalid={errors.tiers ? true : undefined}
-                    aria-describedby={errors.tiers ? 'discount-tiers-error' : undefined}
-                    onChange={(event) =>
-                      touch(setTiers)(
-                        tiers.map((entry, i) =>
-                          i === index ? { ...entry, price: event.target.value } : entry,
-                        ),
-                      )
-                    }
-                  />
+                  <div className="discount-form__tier-control">
+                    <input
+                      aria-label={`Break ${index + 1} price (${currency})`}
+                      inputMode="decimal"
+                      placeholder={`Price (${currency})`}
+                      value={row.price}
+                      required
+                      aria-invalid={errors.tiers ? true : undefined}
+                      aria-describedby={errors.tiers ? 'discount-tiers-error' : undefined}
+                      onChange={(event) =>
+                        touch(setTiers)(
+                          tiers.map((entry, i) =>
+                            i === index ? { ...entry, price: event.target.value } : entry,
+                          ),
+                        )
+                      }
+                    />
+                    <span className="required-marker" aria-hidden="true">
+                      *
+                    </span>
+                  </div>
                   {tiers.length > 1 && (
                     <button
                       type="button"

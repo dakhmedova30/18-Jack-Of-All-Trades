@@ -79,7 +79,7 @@ export async function addItem(
   const form = page.getByRole('dialog', { name: 'Add new item' });
   await form.getByLabel('Name').fill(name);
   await form.getByLabel('Qty').fill(String(qty));
-  await form.getByLabel(/^Price/).fill(unitPrice);
+  await form.getByLabel(/Unit price/i).fill(unitPrice);
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toBeHidden();
   const row = page.getByRole('row').filter({ hasText: name });

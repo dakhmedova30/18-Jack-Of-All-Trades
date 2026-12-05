@@ -33,8 +33,10 @@ function RoutedPageProviders({ children }: { children: ReactNode }) {
 }
 
 describe('InventoryPage', () => {
+  vi.mocked(itemApi.listItemTags).mockResolvedValue([]);
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(itemApi.listItemTags).mockResolvedValue([]);
     vi.mocked(authApi.getCurrentBusiness).mockResolvedValue(undefined);
     vi.mocked(itemApi.listItems).mockResolvedValue({
       data: [testItem],
@@ -43,7 +45,6 @@ describe('InventoryPage', () => {
       total: 1,
       totalPages: 1,
     });
-    vi.mocked(itemApi.listItemTags).mockResolvedValue([]);
   });
 
   it('loads and displays items, and opens and cancels the add form', async () => {
@@ -52,6 +53,7 @@ describe('InventoryPage', () => {
 
     expect(await screen.findByText('Tea')).toBeInTheDocument();
     expect(screen.getByText('4.50 CAD')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Total sold' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByRole('dialog', { name: 'Add new item' })).toBeInTheDocument();
@@ -75,10 +77,13 @@ describe('InventoryPage', () => {
       total: 0,
       totalPages: 1,
     });
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tags All tags' }));
     await user.click(await screen.findByRole('checkbox', { name: /^stickers/ }));
     await user.click(screen.getByRole('checkbox', { name: /^prints/ }));
 
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument();
     await waitFor(() =>
       expect(itemApi.listItems).toHaveBeenLastCalledWith(
         expect.objectContaining({ page: 1, tags: ['stickers', 'prints'] }),
@@ -87,6 +92,15 @@ describe('InventoryPage', () => {
     expect(screen.getByRole('button', { name: 'Tags 2 tags' })).toBeInTheDocument();
     expect(await screen.findByText('No items with those tags.')).toBeInTheDocument();
     expect(screen.queryByText('Add a new item into the table')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tags All tags' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(itemApi.listItems).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, tags: [] }),
+      ),
+    );
   });
 
   it('shows an error when saving a new item fails', async () => {
@@ -98,7 +112,7 @@ describe('InventoryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Coffee');
     await user.type(screen.getByRole('textbox', { name: 'Qty' }), '5');
-    await user.type(screen.getByRole('textbox', { name: /^Price \(CAD\)/ }), '3.25');
+    await user.type(screen.getByRole('textbox', { name: /^Unit price \(CAD\)/ }), '3.25');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Could not save item')).toBeInTheDocument();
@@ -165,7 +179,7 @@ describe('InventoryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Coffee');
     await user.type(screen.getByRole('textbox', { name: 'Qty' }), '5');
-    await user.type(screen.getByRole('textbox', { name: /^Price \(CAD\)/ }), '3.25');
+    await user.type(screen.getByRole('textbox', { name: /^Unit price \(CAD\)/ }), '3.25');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(itemApi.createItem).toHaveBeenCalledWith(
@@ -210,8 +224,7 @@ describe('InventoryPage', () => {
     render(<InventoryPage />, { wrapper: RoutedPageProviders });
 
     await screen.findByText('Tea');
-    const show = screen.getByRole('button', { name: 'Show on profile' });
-    expect(show).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Show on profile/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name: 'Select Tea' }));
     await user.click(screen.getByRole('button', { name: 'Show on profile (1)' }));
@@ -225,7 +238,7 @@ describe('InventoryPage', () => {
       '/settings/profile',
     );
     // The selection is cleared once the change is saved.
-    expect(screen.getByRole('button', { name: 'Show on profile' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Show on profile/ })).not.toBeInTheDocument();
   });
 
   it('shows an error when changing visibility fails', async () => {

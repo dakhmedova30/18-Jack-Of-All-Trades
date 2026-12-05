@@ -11,13 +11,16 @@ import {
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ExpenseScopeNotice } from '../../components/ExpenseScopeNotice';
 import { CsvTransfer } from '../../components/CsvTransfer';
-import { PlusIcon, SearchIcon, TrashIcon } from '../../components/icons';
+import { PlusIcon, TrashIcon } from '../../components/icons';
 import { Pagination } from '../../components/Pagination';
+import { Select } from '../../components/Select';
 import { TagList } from '../../components/TagList';
+import { Toolbar } from '../../components/Toolbar';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useExpenses } from '../../hooks/useExpenses';
 import { useCurrency } from '../../hooks/useCurrency';
 import {
+  CURRENCY_CODES,
   EXPENSE_LINE_TYPES,
   type Expense,
   type ExpenseInput,
@@ -141,7 +144,8 @@ export function ExpensesPage() {
 
   async function importExpense(record: Record<string, string>) {
     const id = csvId(record);
-    const input = expenseInputFromCsv(record);
+    const importCurrency = CURRENCY_CODES.find((code) => code === currency) ?? 'CAD';
+    const input = expenseInputFromCsv(record, importCurrency);
     return upsertFromCsv(
       id,
       (existingId) => updateExpense(existingId, input),
@@ -164,6 +168,7 @@ export function ExpensesPage() {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
 
   const expenses = data?.data ?? [];
+  const expensesTotalCents = expenses.reduce((total, expense) => total + expense.totalCents, 0);
   const allOnPageSelected =
     expenses.length > 0 && expenses.every((expense) => selectedIds.has(expense.id));
 
@@ -267,18 +272,21 @@ export function ExpensesPage() {
     }
   }
 
-  return (
-    <section className="page">
-      <div>
-        <h1>Expenses</h1>
-        <ExpenseScopeNotice />
-        <p className="muted">A recap of expenses made over the chosen date range.</p>
-      </div>
+  const activeFilterCount = [
+    category !== undefined,
+    subcategory !== undefined,
+    manufacturer !== undefined,
+    type !== undefined,
+    Boolean(from),
+    Boolean(to),
+  ].filter(Boolean).length;
 
+  const filters = (
+    <>
       <div className="expense-report-controls">
-        <div className="form-row">
+        <div className="filter-field">
           <label htmlFor="expenses-view">View</label>
-          <select
+          <Select
             id="expenses-view"
             value={view}
             onChange={(event) => setView(event.target.value as typeof view)}
@@ -286,11 +294,11 @@ export function ExpensesPage() {
             <option value="individual">Individual expenses</option>
             <option value="category">Category / sub-category groups</option>
             <option value="manufacturer">Manufacturer groups</option>
-          </select>
+          </Select>
         </div>
-        <div className="form-row">
+        <div className="filter-field">
           <label htmlFor="expense-filter-category">Category</label>
-          <select
+          <Select
             id="expense-filter-category"
             value={category === undefined ? '__all__' : category === '' ? '__blank__' : category}
             onChange={(event) => {
@@ -306,11 +314,11 @@ export function ExpensesPage() {
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
-        <div className="form-row">
+        <div className="filter-field">
           <label htmlFor="expense-filter-subcategory">Sub-category</label>
-          <select
+          <Select
             id="expense-filter-subcategory"
             value={
               subcategory === undefined ? '__all__' : subcategory === '' ? '__blank__' : subcategory
@@ -328,11 +336,11 @@ export function ExpensesPage() {
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
-        <div className="form-row">
+        <div className="filter-field">
           <label htmlFor="expense-filter-manufacturer">Manufacturer</label>
-          <select
+          <Select
             id="expense-filter-manufacturer"
             value={
               manufacturer === undefined
@@ -354,11 +362,11 @@ export function ExpensesPage() {
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
-        <div className="form-row">
+        <div className="filter-field">
           <label htmlFor="expense-filter-type">Type</label>
-          <select
+          <Select
             id="expense-filter-type"
             value={type ?? ''}
             onChange={(event) => {
@@ -372,9 +380,9 @@ export function ExpensesPage() {
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
-        <div className="form-row">
+        <div className="filter-field">
           <label htmlFor="expense-filter-from">Date from</label>
           <input
             id="expense-filter-from"
@@ -386,7 +394,7 @@ export function ExpensesPage() {
             }}
           />
         </div>
-        <div className="form-row">
+        <div className="filter-field">
           <label htmlFor="expense-filter-to">Date to</label>
           <input
             id="expense-filter-to"
@@ -398,15 +406,57 @@ export function ExpensesPage() {
             }}
           />
         </div>
+        {activeFilterCount > 0 && (
+          <button
+            type="button"
+            className="link-button filter-reset"
+            onClick={() => {
+              setCategory(undefined);
+              setSubcategory(undefined);
+              setManufacturer(undefined);
+              setType(undefined);
+              setFrom('');
+              setTo('');
+              setPage(1);
+            }}
+          >
+            Reset
+          </button>
+        )}
       </div>
-      {invalidDateRange && (
-        <p className="form-error" role="alert">
-          The start date must be on or before the end date.
-        </p>
-      )}
+    </>
+  );
 
-      <div className="toolbar">
-        <div className="toolbar__actions">
+  return (
+    <section className="page">
+      <div>
+        <h1>Expenses</h1>
+        <ExpenseScopeNotice />
+        <p className="muted">A recap of expenses made over the chosen date range.</p>
+      </div>
+
+      <Toolbar
+        selectedCount={selectedIds.size}
+        onAdd={() => setFormState({ mode: 'create' })}
+        onDelete={() => setDeleteTarget({ kind: 'bulk', ids: [...selectedIds] })}
+        search={
+          <div className="search">
+            <input
+              id="expenses-search"
+              type="search"
+              placeholder="Search"
+              value={searchInput}
+              onChange={(event) => {
+                setSearchInput(event.target.value);
+                setPage(1);
+              }}
+              aria-label="Search expenses by tag, item or line details"
+            />
+          </div>
+        }
+        filters={filters}
+        activeFilterCount={activeFilterCount}
+        transfer={
           <CsvTransfer
             filename="expenses"
             headers={EXPENSE_CSV_HEADERS}
@@ -420,36 +470,14 @@ export function ExpensesPage() {
             importRow={importExpense}
             onImported={reload}
           />
-          <button type="button" className="button" onClick={() => setFormState({ mode: 'create' })}>
-            Add Expense <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selectedIds.size === 0}
-            onClick={() => setDeleteTarget({ kind: 'bulk', ids: [...selectedIds] })}
-          >
-            Bulk Delete{selectedIds.size > 0 && ` (${selectedIds.size})`} <TrashIcon />
-          </button>
-        </div>
-        <div className="search-field">
-          <label htmlFor="expenses-search">Search</label>
-          <div className="search">
-            <input
-              id="expenses-search"
-              type="search"
-              placeholder="Search"
-              value={searchInput}
-              onChange={(event) => {
-                setSearchInput(event.target.value);
-                setPage(1);
-              }}
-              aria-label="Search expenses by tag, item or line details"
-            />
-            <SearchIcon />
-          </div>
-        </div>
-      </div>
+        }
+      />
+
+      {invalidDateRange && (
+        <p className="form-error" role="alert">
+          The start date must be on or before the end date.
+        </p>
+      )}
 
       {error && (
         <div className="banner banner--error" role="alert">
@@ -562,6 +590,19 @@ export function ExpensesPage() {
                 </tr>
               ))}
             </tbody>
+            {expenses.length > 0 && (
+              <tfoot>
+                <tr>
+                  <td />
+                  <td colSpan={3}>
+                    Totals (this page) · {expenses.length}{' '}
+                    {expenses.length === 1 ? 'expense' : 'expenses'}
+                  </td>
+                  <td className="numeric">{formatCents(expensesTotalCents, currency)}</td>
+                  <td colSpan={2} />
+                </tr>
+              </tfoot>
+            )}
           </table>
 
           {!data && loading && <p className="empty-state">Loading…</p>}

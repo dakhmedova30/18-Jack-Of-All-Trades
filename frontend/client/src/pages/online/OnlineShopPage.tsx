@@ -10,6 +10,7 @@ import {
 import { createSale } from '../../api/sales';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PlusIcon, TrashIcon } from '../../components/icons';
+import { Select } from '../../components/Select';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useLoad } from '../../hooks/useLoad';
 import {
@@ -138,7 +139,7 @@ export function OnlineShopPage() {
         </div>
         <label className="toolbar__field">
           Show amounts in{' '}
-          <select
+          <Select
             value={currency}
             onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
             aria-label="Display currency"
@@ -148,7 +149,7 @@ export function OnlineShopPage() {
                 {code}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
 

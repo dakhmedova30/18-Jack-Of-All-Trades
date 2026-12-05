@@ -7,6 +7,7 @@ import { getErrorMessage } from '../../api/http';
 import { Modal } from '../../components/Modal';
 import { PlusIcon, TrashIcon } from '../../components/icons';
 import { DescriptionRow } from '../../components/DescriptionRow';
+import { Select } from '../../components/Select';
 import { SelectWithAddRow } from '../../components/SelectWithAddRow';
 import { dateInputValueToIso, isoToDateInputValue } from '../../utils/date';
 import { describeLines } from '../../utils/describeLines';
@@ -258,7 +259,7 @@ export function SaleFormModal({ sale, onCancel, onSubmit }: SaleFormModalProps) 
                         *
                       </span>
                     </label>
-                    <select
+                    <Select
                       id={`${line.key}-item`}
                       value={line.itemId}
                       onChange={(event) => updateLine(line.key, { itemId: event.target.value })}
@@ -273,7 +274,7 @@ export function SaleFormModal({ sale, onCancel, onSubmit }: SaleFormModalProps) 
                           {item.quantity} in stock)
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="sale-line__field sale-line__field--qty">
