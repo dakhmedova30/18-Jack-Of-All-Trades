@@ -130,9 +130,13 @@ export function AnchoredPopup({
     }
 
     const updatePosition = () => reposition(trigger, popup);
+    const updatePositionOnScroll = (event: Event) => {
+      if (event.target instanceof Node && popup.contains(event.target)) return;
+      updatePosition();
+    };
     updatePosition();
     window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
+    window.addEventListener('scroll', updatePositionOnScroll, true);
     const resizeObserver =
       typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updatePosition);
     resizeObserver?.observe(trigger);
@@ -140,7 +144,7 @@ export function AnchoredPopup({
 
     return () => {
       window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('scroll', updatePositionOnScroll, true);
       resizeObserver?.disconnect();
     };
   }, [align, matchTriggerWidth, open, popupRef, triggerRef]);

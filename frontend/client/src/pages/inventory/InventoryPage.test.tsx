@@ -81,7 +81,10 @@ describe('InventoryPage', () => {
     expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tags All tags' }));
     await user.click(await screen.findByRole('checkbox', { name: /^stickers/ }));
-    await user.click(screen.getByRole('button', { name: 'Tags stickers' }));
+    expect(screen.getByRole('button', { name: 'Tags stickers' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     await user.click(screen.getByRole('checkbox', { name: /^prints/ }));
 
     expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument();

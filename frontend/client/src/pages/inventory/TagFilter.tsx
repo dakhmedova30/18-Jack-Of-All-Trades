@@ -86,7 +86,6 @@ export function TagFilter({ value, onChange }: TagFilterProps) {
         id="inventory-tag-filter-panel"
         role="group"
         ariaLabel="Filter items by tag"
-        closeOnSelection
       >
         <div className="tag-filter__panel-scroll">
           {error && (
