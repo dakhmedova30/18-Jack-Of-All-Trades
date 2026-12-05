@@ -7,6 +7,7 @@ import * as authApi from '../../api/auth';
 import * as itemApi from '../../api/items';
 import { testItem } from '../../test/fixtures';
 import { PageProviders } from '../../test/providers';
+import { resizeToFit } from '../../utils/resizeImage';
 import { InventoryPage } from './InventoryPage';
 
 vi.mock('../../api/auth', () => ({
@@ -21,6 +22,13 @@ vi.mock('../../api/items', () => ({
   listItems: vi.fn(),
   listItemTags: vi.fn(),
   updateItem: vi.fn(),
+  uploadItemPhoto: vi.fn(),
+  deleteItemPhoto: vi.fn(),
+}));
+
+// jsdom can't decode or draw images, so the resize is faked.
+vi.mock('../../utils/resizeImage', () => ({
+  resizeToFit: vi.fn(),
 }));
 
 /** The bulk show/hide message links to Settings, so that test needs a router too. */
@@ -118,6 +126,47 @@ describe('InventoryPage', () => {
         isActive: true,
       }),
     );
+  });
+
+  it('keeps the form open on the saved item when its photo fails, so Save retries the photo', async () => {
+    const user = userEvent.setup();
+    URL.createObjectURL = vi.fn(() => 'blob:preview');
+    URL.revokeObjectURL = vi.fn();
+    const photo = new Blob(['jpeg'], { type: 'image/jpeg' });
+    vi.mocked(resizeToFit).mockResolvedValue(photo);
+    const created = { ...testItem, id: 2, name: 'Coffee' };
+    vi.mocked(itemApi.createItem).mockResolvedValue(created);
+    vi.mocked(itemApi.updateItem).mockResolvedValue(created);
+    vi.mocked(itemApi.uploadItemPhoto)
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValueOnce({ photoUrl: '/api/items/2/photo?v=1' });
+    render(<InventoryPage />, { wrapper: PageProviders });
+
+    await screen.findByText('Tea');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Coffee');
+    await user.type(screen.getByRole('textbox', { name: 'Qty' }), '5');
+    await user.type(screen.getByRole('textbox', { name: /^Price \(CAD\)/ }), '3.25');
+    await user.upload(
+      screen.getByLabelText('Choose a photo'),
+      new File(['png'], 'coffee.png', { type: 'image/png' }),
+    );
+    await screen.findByRole('img', { name: 'Photo of Coffee' });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText("Item saved, but the photo wasn't: Network error"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Modify item' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Modify item' })).not.toBeInTheDocument(),
+    );
+    expect(itemApi.createItem).toHaveBeenCalledTimes(1);
+    expect(itemApi.updateItem).toHaveBeenCalledWith(2, expect.objectContaining({ name: 'Coffee' }));
+    expect(itemApi.uploadItemPhoto).toHaveBeenLastCalledWith(2, photo);
   });
 
   it('does not send an old CSV stock quantity when importing an existing item', async () => {
