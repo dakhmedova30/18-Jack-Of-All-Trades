@@ -12,6 +12,7 @@ import {
   listExpenseTags,
   renameExpenseTag,
 } from '../../api/expenseTags';
+import { Select } from '../../components/Select';
 import { getErrorMessage } from '../../api/http';
 import { deleteItemTag, listItemTags, renameItemTag } from '../../api/items';
 import { useAuth } from '../../hooks/useAuth';
@@ -92,7 +93,7 @@ function SalesChannels({
         <div className="settings-stack">
           <p>Choose the channel used for Online Shop sales. This may be a channel you renamed.</p>
           <label htmlFor="online-shop-channel">Online Shop channel</label>
-          <select
+          <Select
             id="online-shop-channel"
             value={selectedOnline}
             onChange={(event) => setOnlineChoice(event.target.value)}
@@ -103,7 +104,7 @@ function SalesChannels({
                 {channel.name}
               </option>
             ))}
-          </select>
+          </Select>
           <button
             type="button"
             className="button"
@@ -389,7 +390,7 @@ export function PreferencesTab() {
         </label>
       </SettingsRow>
       <SettingsRow label="Date format">
-        <select
+        <Select
           className="settings-row__input"
           aria-label="Date format"
           value={preferences.dateFormat}
@@ -400,14 +401,14 @@ export function PreferencesTab() {
               {DATE_FORMAT_LABELS[format]}
             </option>
           ))}
-        </select>
+        </Select>
       </SettingsRow>
       <RowsPerPage />
 
       <h3 className="settings-section">Form defaults</h3>
       <p className="muted">Pre-filled when you add something new. Saved in this browser.</p>
       <SettingsRow label="Default sales channel">
-        <select
+        <Select
           className="settings-row__input"
           aria-label="Default sales channel"
           value={preferences.defaultChannelId ?? ''}
@@ -422,10 +423,10 @@ export function PreferencesTab() {
               {channel.name}
             </option>
           ))}
-        </select>
+        </Select>
       </SettingsRow>
       <SettingsRow label="Default expense tag">
-        <select
+        <Select
           className="settings-row__input"
           aria-label="Default expense tag"
           value={preferences.defaultExpenseTag ?? ''}
@@ -438,7 +439,7 @@ export function PreferencesTab() {
               {tag.name}
             </option>
           ))}
-        </select>
+        </Select>
       </SettingsRow>
     </>
   );

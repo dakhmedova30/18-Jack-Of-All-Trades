@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ApiError } from '../api/http';
 import {
   downloadCsv,
@@ -7,6 +8,7 @@ import {
   type CsvImportResult,
   type ParsedCsv,
 } from '../utils/csv';
+import { useAnchoredPopupControls } from './AnchoredPopup';
 import { ConfirmDialog } from './ConfirmDialog';
 
 function rowError(reason: unknown): string {
@@ -52,6 +54,7 @@ export function CsvTransfer<T>({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [pendingImport, setPendingImport] = useState<ParsedCsv | null>(null);
+  const popupControls = useAnchoredPopupControls();
 
   async function exportRecords() {
     setBusy(true);
@@ -63,6 +66,7 @@ export function CsvTransfer<T>({
       setMessage(`Exported ${records.length} record(s).`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The CSV export failed.');
+      popupControls?.open();
     } finally {
       setBusy(false);
     }
@@ -84,6 +88,7 @@ export function CsvTransfer<T>({
       setPendingImport(parsed);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The CSV import failed.');
+      popupControls?.open();
     } finally {
       setBusy(false);
       if (fileInput.current) fileInput.current.value = '';
@@ -128,6 +133,8 @@ export function CsvTransfer<T>({
     } finally {
       setBusy(false);
       setPendingImport(null);
+      if (failures.length > 0 || duplicates.length > 0) popupControls?.open();
+      else popupControls?.close();
     }
   }
 
@@ -138,7 +145,7 @@ export function CsvTransfer<T>({
       <div className="csv-transfer__buttons">
         <button
           type="button"
-          className="button button--secondary"
+          className="button button--ghost"
           disabled={busy}
           onClick={() => void exportRecords()}
         >
@@ -148,7 +155,7 @@ export function CsvTransfer<T>({
           <>
             <button
               type="button"
-              className="button button--secondary"
+              className="button button--ghost"
               disabled={busy}
               onClick={() => fileInput.current?.click()}
             >
@@ -178,19 +185,21 @@ export function CsvTransfer<T>({
           {error}
         </span>
       )}
-      {pendingImport && (
-        <ConfirmDialog
-          title="Confirm CSV Import"
-          message={`Import ${pendingImport.records.length} row(s)? Existing records may be updated, and this cannot be undone. Duplicate IDs and identical rows without IDs are skipped after the first successful import.`}
-          confirmLabel="Import CSV"
-          pendingLabel="Importing…"
-          danger={false}
-          onConfirm={confirmImport}
-          onCancel={() => {
-            if (!busy) setPendingImport(null);
-          }}
-        />
-      )}
+      {pendingImport &&
+        createPortal(
+          <ConfirmDialog
+            title="Confirm CSV Import"
+            message={`Import ${pendingImport.records.length} row(s)? Existing records may be updated, and this cannot be undone. Duplicate IDs and identical rows without IDs are skipped after the first successful import.`}
+            confirmLabel="Import CSV"
+            pendingLabel="Importing…"
+            danger={false}
+            onConfirm={confirmImport}
+            onCancel={() => {
+              if (!busy) setPendingImport(null);
+            }}
+          />,
+          document.body,
+        )}
     </div>
   );
 }

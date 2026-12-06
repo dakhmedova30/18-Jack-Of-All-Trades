@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { Avatar } from './Avatar';
+import { AnchoredPopup } from './AnchoredPopup';
 import { FOCUSABLE } from './focusable';
 import { HelpCircleIcon, LogOutIcon, MoreIcon, SettingsIcon, UserPlusIcon } from './icons';
 
@@ -15,14 +15,9 @@ interface AccountMenuProps {
   onLogout: () => void;
 }
 
-type Position = { top?: number; bottom?: number; left?: number; right?: number };
-
-const MENU_GAP = 8;
-
 /**
  * The avatar button in the sidebar and the menu it opens: Settings, Add account /
- * switch account, Log out. The menu is rendered into <body> and positioned by hand, because
- * the sidebar clips overflow on phones and would cut a normally-positioned popup off.
+ * switch account, Log out.
  */
 export function AccountMenu({
   name,
@@ -31,15 +26,13 @@ export function AccountMenu({
   compact = false,
   onLogout,
 }: AccountMenuProps) {
-  const [position, setPosition] = useState<Position | null>(null);
+  const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const open = position !== null;
 
-  function close(returnFocus = false) {
-    setPosition(null);
-    if (returnFocus) buttonRef.current?.focus();
+  function close() {
+    setOpen(false);
   }
 
   function moveFocusFromButton(backwards: boolean) {
@@ -57,37 +50,12 @@ export function AccountMenu({
 
   function toggle() {
     if (open) return close();
-    const rect = buttonRef.current!.getBoundingClientRect();
-    // At the bottom of the desktop sidebar the menu opens upward; in the phone top bar,
-    // the avatar is near the top, so it opens downward, right-aligned under the button.
-    setPosition(
-      rect.top > window.innerHeight / 2
-        ? { bottom: window.innerHeight - rect.top + MENU_GAP, left: rect.left }
-        : {
-            top: rect.bottom + MENU_GAP,
-            right: Math.max(window.innerWidth - rect.right, MENU_GAP),
-          },
-    );
+    setOpen(true);
   }
 
   useEffect(() => {
     if (!open) return;
     menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-
-    const dismiss = () => setPosition(null);
-    const dismissOnOutsideClick = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (!menuRef.current?.contains(target) && !buttonRef.current?.contains(target)) dismiss();
-    };
-    document.addEventListener('mousedown', dismissOnOutsideClick);
-    // The menu is positioned once on open, so a resize or scroll would leave it misplaced.
-    window.addEventListener('resize', dismiss);
-    window.addEventListener('scroll', dismiss, true);
-    return () => {
-      document.removeEventListener('mousedown', dismissOnOutsideClick);
-      window.removeEventListener('resize', dismiss);
-      window.removeEventListener('scroll', dismiss, true);
-    };
   }, [open]);
 
   function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -98,10 +66,6 @@ export function AccountMenu({
       items[(index + items.length) % items.length]?.focus();
     };
     switch (event.key) {
-      case 'Escape':
-        event.preventDefault();
-        close(true);
-        break;
       case 'ArrowDown':
         focusItem(current + 1);
         break;
@@ -148,76 +112,75 @@ export function AccountMenu({
         )}
       </button>
 
-      {open &&
-        createPortal(
-          <div
-            ref={menuRef}
-            className="account-menu"
-            role="menu"
-            aria-label="Account"
-            style={position}
-            onKeyDown={handleMenuKeyDown}
-          >
-            <button
-              type="button"
-              role="menuitem"
-              className="account-menu__item"
-              onClick={() => {
-                close();
-                navigate('/settings');
-              }}
-            >
-              <SettingsIcon />
-              Settings
-            </button>
-            {/* One business per login for now, so this is a placeholder: it can be focused but does nothing. */}
-            <button
-              type="button"
-              role="menuitem"
-              aria-disabled="true"
-              className="account-menu__item account-menu__item--disabled"
-            >
-              <UserPlusIcon />
-              Add account / Switch account
-              <span className="account-menu__soon">Coming soon</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className="account-menu__item"
-              onClick={() => {
-                close();
-                navigate('/help');
-              }}
-            >
-              <HelpCircleIcon />
-              Help and Support
-            </button>
-            <div className="account-menu__divider" role="separator" />
-            <button
-              type="button"
-              role="menuitem"
-              className="account-menu__item"
-              onClick={() => {
-                close();
-                onLogout();
-              }}
-            >
-              <LogOutIcon />
-              Log out
-            </button>
-            <div className="account-menu__legal">
-              <Link to="/terms" role="menuitem" onClick={() => close()}>
-                Terms
-              </Link>
-              <span aria-hidden="true">·</span>
-              <Link to="/privacy" role="menuitem" onClick={() => close()}>
-                Privacy
-              </Link>
-            </div>
-          </div>,
-          document.body,
-        )}
+      <AnchoredPopup
+        triggerRef={buttonRef}
+        popupRef={menuRef}
+        open={open}
+        onClose={close}
+        className="account-menu"
+        role="menu"
+        ariaLabel="Account"
+        closeOnSelection
+        onKeyDown={handleMenuKeyDown}
+      >
+        <button
+          type="button"
+          role="menuitem"
+          className="account-menu__item"
+          onClick={() => {
+            close();
+            navigate('/settings');
+          }}
+        >
+          <SettingsIcon />
+          Settings
+        </button>
+        {/* One business per login for now, so this is a placeholder: it can be focused but does nothing. */}
+        <button
+          type="button"
+          role="menuitem"
+          aria-disabled="true"
+          className="account-menu__item account-menu__item--disabled"
+        >
+          <UserPlusIcon />
+          Add account / Switch account
+          <span className="account-menu__soon">Coming soon</span>
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          className="account-menu__item"
+          onClick={() => {
+            close();
+            navigate('/help');
+          }}
+        >
+          <HelpCircleIcon />
+          Help and Support
+        </button>
+        <div className="account-menu__divider" role="separator" />
+        <button
+          type="button"
+          role="menuitem"
+          className="account-menu__item"
+          onClick={() => {
+            close();
+            onLogout();
+          }}
+        >
+          <LogOutIcon />
+          Log out
+        </button>
+        <div className="account-menu__legal">
+          <Link to="/terms" role="menuitem" onClick={() => close()}>
+            Terms
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/privacy" role="menuitem" onClick={() => close()}>
+            Privacy
+          </Link>
+        </div>
+      </AnchoredPopup>
     </>
   );
 }

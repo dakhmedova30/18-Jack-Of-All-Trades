@@ -34,9 +34,15 @@ describe('business CSV mappings', () => {
       name: 'Tea',
       quantity: 15,
       unitPriceCents: 450,
+      currency: 'CAD',
+      width: null,
+      height: null,
+      sizeUnit: null,
+      amountSold: 0,
       tags: ['Drinks'],
       note: '',
       isPublic: false,
+      isActive: true,
     });
     expect(() => itemInputFromCsv({ ...itemRow, tags: '[1]' })).toThrow('tags');
     expect(() => itemInputFromCsv({ ...itemRow, isPublic: 'yes' })).toThrow('isPublic');
@@ -67,7 +73,16 @@ describe('business CSV mappings', () => {
       items: '[{"itemId":null,"description":"Rent","quantity":1,"unitCostCents":500}]',
     };
     expect(expenseInputFromCsv(expense).items).toEqual([
-      { itemId: null, description: 'Rent', quantity: 1, unitCostCents: 500 },
+      {
+        itemId: null,
+        description: 'Rent',
+        quantity: 1,
+        unitCostCents: 500,
+        category: '',
+        subcategory: '',
+        manufacturer: '',
+        type: 'other',
+      },
     ]);
     expect(() => expenseInputFromCsv({ ...expense, items: '[{"itemId":null}]' })).toThrow('items');
   });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnchoredPopup } from '../../components/AnchoredPopup';
 import { DateRangeSlider } from '../../components/DateRangeSlider';
 import type { AnalyticsDateRange, DateRange } from '../../types';
 import { daysBetween, formatDate, isDateKey } from '../../utils/date';
@@ -91,8 +92,7 @@ export function AnalyticsFilters({
 
 /**
  * A button that opens a menu of checkboxes, with a tick-all box first (half-ticked when only some
- * are). The menu stays open while boxes are ticked; Escape, a click outside it, or tabbing away
- * closes it.
+ * are). Choosing an option, Escape, a click outside it, or tabbing away closes the menu.
  */
 function ChoiceFilter({
   heading,
@@ -108,6 +108,7 @@ function ChoiceFilter({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const allRef = useRef<HTMLInputElement>(null);
 
   const choices = options ?? [];
@@ -120,24 +121,6 @@ function ChoiceFilter({
       : ticked.length <= 2
         ? ticked.map((option) => option.label).join(', ')
         : `${ticked.length} ${plural}`;
-
-  useEffect(() => {
-    if (!open) return;
-    function closeOnOutside(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      setOpen(false);
-      buttonRef.current?.focus();
-    }
-    document.addEventListener('pointerdown', closeOnOutside);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutside);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [open]);
 
   // "Half-ticked" exists only as a DOM property, not an attribute.
   useEffect(() => {
@@ -160,7 +143,9 @@ function ChoiceFilter({
         onBlur={(event) => {
           // Tabbing past the menu closes it; clicks inside it (on no box) leave it open.
           const next = event.relatedTarget;
-          if (next && !event.currentTarget.contains(next)) setOpen(false);
+          if (next && !event.currentTarget.contains(next) && !menuRef.current?.contains(next)) {
+            setOpen(false);
+          }
         }}
       >
         <span id="analytics-filter-choice-label" className="choice-menu__label">
@@ -174,7 +159,7 @@ function ChoiceFilter({
           aria-labelledby="analytics-filter-choice-label analytics-filter-choice"
           aria-describedby="analytics-filter-choice-note"
           aria-expanded={open}
-          aria-controls="analytics-filter-choice-menu"
+          aria-controls="analytics-filter-choice-popup"
           disabled={!options}
           onClick={() => setOpen((wasOpen) => !wasOpen)}
         >
@@ -183,7 +168,17 @@ function ChoiceFilter({
             ▾
           </span>
         </button>
-        {open && (
+        <AnchoredPopup
+          triggerRef={buttonRef}
+          popupRef={menuRef}
+          open={open}
+          onClose={() => setOpen(false)}
+          className="choice-menu__popup"
+          id="analytics-filter-choice-popup"
+          align="start"
+          matchTriggerWidth
+          closeOnSelection
+        >
           <fieldset id="analytics-filter-choice-menu" className="choice-menu__menu">
             <legend className="visually-hidden">{label}</legend>
             <label className="choice-menu__option choice-menu__option--all">
@@ -206,7 +201,7 @@ function ChoiceFilter({
               </label>
             ))}
           </fieldset>
-        )}
+        </AnchoredPopup>
         {error && (
           <p className="field-error">
             Couldn't load the {plural}: {error}

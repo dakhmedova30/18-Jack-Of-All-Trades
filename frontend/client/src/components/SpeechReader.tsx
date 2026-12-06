@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { Select } from './Select';
 import { useOptionalPreferences } from '../hooks/usePreferences';
 
 type ReadingState = 'idle' | 'speaking' | 'paused';
@@ -360,7 +361,7 @@ function SpeechReaderControls() {
       </button>
       <label className="speech-reader__rate">
         Speed
-        <select
+        <Select
           value={rate}
           onChange={(event) => setRate(Number(event.target.value))}
           aria-label="Speech speed"
@@ -369,7 +370,7 @@ function SpeechReaderControls() {
           <option value={1}>Normal</option>
           <option value={1.25}>Fast</option>
           <option value={1.5}>Faster</option>
-        </select>
+        </Select>
       </label>
       {readingState !== 'idle' && (
         <>

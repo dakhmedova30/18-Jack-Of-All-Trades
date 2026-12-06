@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listChannels } from '../../api/channels';
 import {
@@ -9,7 +9,10 @@ import {
 } from '../../api/onlineShop';
 import { createSale } from '../../api/sales';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { PlusIcon, TrashIcon } from '../../components/icons';
+import { AnchoredPopup } from '../../components/AnchoredPopup';
+import { ChevronDownIcon, PlusIcon, TrashIcon } from '../../components/icons';
+import { Select } from '../../components/Select';
+import { Toolbar } from '../../components/Toolbar';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useLoad } from '../../hooks/useLoad';
 import {
@@ -42,6 +45,9 @@ export function OnlineShopPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [formState, setFormState] = useState<FormState>(null);
   const [deleteMonths, setDeleteMonths] = useState<string[] | null>(null);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const addMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const addMenuId = useId();
 
   const months = data ?? [];
   const today = new Date().toISOString().slice(0, 10);
@@ -95,6 +101,10 @@ export function OnlineShopPage() {
     reloadAll();
   }
 
+  function closeAddMenu() {
+    setAddMenuOpen(false);
+  }
+
   return (
     <section className="page">
       <div>
@@ -114,42 +124,76 @@ export function OnlineShopPage() {
         </p>
       )}
 
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button
-            type="button"
-            className="button"
-            disabled={!channels.data?.some((channel) => channel.isOnline)}
-            onClick={() => setFormState('sale')}
-          >
-            Add Sale <PlusIcon />
-          </button>
-          <button type="button" className="button" onClick={() => setFormState('expense')}>
-            Add Expense <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selected.size === 0}
-            onClick={() => setDeleteMonths([...selected])}
-          >
-            Bulk Delete{selected.size > 0 && ` (${selected.size})`} <TrashIcon />
-          </button>
-        </div>
-        <label className="toolbar__field">
-          Show amounts in{' '}
-          <select
-            value={currency}
-            onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
-            aria-label="Display currency"
-          >
-            {CURRENCY_CODES.map((code) => (
-              <option key={code} value={code}>
-                {code}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="online-shop-toolbar">
+        <Toolbar
+          selectedCount={selected.size}
+          onDelete={() => setDeleteMonths([...selected])}
+          actionItems={
+            <>
+              <button
+                ref={addMenuTriggerRef}
+                type="button"
+                className="button toolbar__add toolbar__add--menu toolbar__add-menu-trigger"
+                aria-expanded={addMenuOpen}
+                aria-label="Add"
+                aria-controls={addMenuId}
+                title="Add"
+                onClick={() => setAddMenuOpen((open) => !open)}
+              >
+                <span>Add</span>
+                <PlusIcon className="toolbar__add-menu-plus" aria-hidden="true" />
+                <ChevronDownIcon aria-hidden="true" />
+              </button>
+              <AnchoredPopup
+                triggerRef={addMenuTriggerRef}
+                open={addMenuOpen}
+                onClose={closeAddMenu}
+                className="toolbar__transfer-menu toolbar__add-menu"
+                id={addMenuId}
+                role="group"
+                ariaLabel="Add"
+                closeOnSelection
+              >
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  disabled={!channels.data?.some((channel) => channel.isOnline)}
+                  onClick={() => {
+                    closeAddMenu();
+                    setFormState('sale');
+                  }}
+                >
+                  Sale
+                </button>
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  onClick={() => {
+                    closeAddMenu();
+                    setFormState('expense');
+                  }}
+                >
+                  Expense
+                </button>
+              </AnchoredPopup>
+              <label className="online-shop-toolbar__currency">
+                <span>Show amounts in</span>
+                <Select
+                  id="online-shop-display-currency"
+                  value={currency}
+                  onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
+                  aria-label="Display currency"
+                >
+                  {CURRENCY_CODES.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            </>
+          }
+        />
       </div>
 
       {error && (
@@ -196,7 +240,7 @@ export function OnlineShopPage() {
                     aria-label={`Select ${formatMonth(entry.month)}`}
                   />
                 </td>
-                <td>
+                <td className="table__nowrap">
                   <Link to={`/sales/online/${entry.month}`}>{formatMonth(entry.month)}</Link>
                 </td>
                 <td className="numeric">{entry.salesCount}</td>

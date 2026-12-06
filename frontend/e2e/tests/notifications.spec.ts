@@ -16,7 +16,11 @@ test('a sale that leaves an item low on stock shows in the bell straight away', 
 
   const bell = page.getByRole('button', { name: /^Notifications/ }).filter({ visible: true });
   await bell.click();
-  await expect(
-    page.getByRole('dialog', { name: 'Notifications' }).getByText(/Linocut card/),
-  ).toBeVisible();
+  const panel = page.getByRole('dialog', { name: 'Notifications' });
+  await expect(panel.getByText('Low stock')).toBeVisible();
+  await expect(panel.getByText(/Linocut card/)).toBeVisible();
+
+  await panel.getByRole('button', { name: 'View', exact: true }).click();
+  await expect(page).toHaveURL('/inventory');
+  await expect(page.getByRole('heading', { level: 1, name: 'Inventory' })).toBeVisible();
 });

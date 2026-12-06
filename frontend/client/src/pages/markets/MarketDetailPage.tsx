@@ -4,7 +4,9 @@ import { listChannels } from '../../api/channels';
 import { getMarket } from '../../api/markets';
 import { bulkDeleteSales, createSale, deleteSale, listSales, updateSale } from '../../api/sales';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { PlusIcon, TrashIcon } from '../../components/icons';
+import { DetailTableSection } from '../../components/DetailTableSection';
+import { TrashIcon } from '../../components/icons';
+import { Toolbar } from '../../components/Toolbar';
 import { useLoad } from '../../hooks/useLoad';
 import { usePreferences } from '../../hooks/usePreferences';
 import type { Sale, SaleInput } from '../../types';
@@ -53,6 +55,15 @@ export function MarketDetailPage() {
   const channelId =
     channels.data?.find((channel) => channel.name.toLowerCase() === 'in person')?.id ??
     channels.data?.[0]?.id;
+  const marketDate = info
+    ? info.startDate
+      ? `${formatDate(info.startDate)}${
+          info.endDate && info.endDate !== info.startDate ? ` – ${formatDate(info.endDate)}` : ''
+        }`
+      : info.endDate
+        ? formatDate(info.endDate)
+        : ''
+    : '';
 
   function reloadAll() {
     market.reload();
@@ -101,7 +112,7 @@ export function MarketDetailPage() {
   const currency = info?.currency ?? 'CAD';
 
   return (
-    <section className="page">
+    <section className="page record-detail-page">
       <div>
         <p>
           <Link to="/sales/in-person">← In-Person Markets</Link>
@@ -118,42 +129,14 @@ export function MarketDetailPage() {
                 >
                   {info.location}
                 </a>
-                {' · '}
+                {(marketDate || info.currency) && ' · '}
               </>
             ) : null}
-            {formatDate(info.startDate)}
-            {info.endDate !== info.startDate && ` – ${formatDate(info.endDate)}`} · {info.currency}
+            {marketDate}
+            {marketDate && info.currency && ' · '}
+            {info.currency}
           </p>
         )}
-      </div>
-
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button
-            type="button"
-            className="button"
-            disabled={!info}
-            onClick={() => setFormState({ kind: 'sale' })}
-          >
-            Add Sale <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={!info || channelId === undefined}
-            onClick={() => setFormState({ kind: 'tip' })}
-          >
-            Add tip <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selected.size === 0}
-            onClick={() => setDeleteTarget({ kind: 'bulk', ids: [...selected] })}
-          >
-            Bulk Delete{selected.size > 0 && ` (${selected.size})`} <TrashIcon />
-          </button>
-        </div>
       </div>
 
       {error && (
@@ -162,8 +145,45 @@ export function MarketDetailPage() {
         </div>
       )}
 
-      <div className={`table-wrap${sales.loading && sales.data ? ' is-loading' : ''}`}>
+      <DetailTableSection
+        title="Sales"
+        caption="Sales"
+        addDisabled={!info}
+        addMenuLabel="Add sale or tip"
+        addActions={[
+          { label: 'Sale', onSelect: () => setFormState({ kind: 'sale' }), disabled: !info },
+          {
+            label: 'Tip',
+            onSelect: () => setFormState({ kind: 'tip' }),
+            disabled: !info || channelId === undefined,
+          },
+        ]}
+        selectionToolbar={
+          <Toolbar
+            selectedCount={selected.size}
+            onDelete={() => setDeleteTarget({ kind: 'bulk', ids: [...selected] })}
+          />
+        }
+        loading={sales.loading && Boolean(sales.data)}
+        emptyMessage={
+          sales.data && saleRows.length === 0 ? 'No sales recorded for this market yet' : undefined
+        }
+        totals={
+          info
+            ? [
+                { label: 'Tips', amount: formatCents(info.tipsCents, currency) },
+                { label: 'Total revenue', amount: formatCents(info.revenueCents, currency) },
+                {
+                  label: 'Total expenses (table fee + extra)',
+                  amount: formatCents(info.expensesCents, currency),
+                },
+                { label: 'Profit', amount: formatCents(info.profitCents, currency) },
+              ]
+            : []
+        }
+      >
         <table className="table">
+          <caption className="table__caption--visually-hidden">Sales</caption>
           <thead>
             <tr>
               <th className="table__check">
@@ -210,7 +230,7 @@ export function MarketDetailPage() {
                 </td>
                 <td>{index + 1}</td>
                 <td>{sale.id}</td>
-                <td>{formatDate(sale.soldAt)}</td>
+                <td className="table__nowrap">{formatDate(sale.soldAt)}</td>
                 <td className="table__description" title={describeSale(sale)}>
                   {describeSale(sale)}
                 </td>
@@ -231,48 +251,13 @@ export function MarketDetailPage() {
               </tr>
             ))}
           </tbody>
-          {info && (
-            <tfoot>
-              <tr>
-                <th scope="row" colSpan={5}>
-                  Tips
-                </th>
-                <td className="numeric">{formatCents(info.tipsCents, currency)}</td>
-                <td />
-              </tr>
-              <tr>
-                <th scope="row" colSpan={5}>
-                  Total revenue
-                </th>
-                <td className="numeric">{formatCents(info.revenueCents, currency)}</td>
-                <td />
-              </tr>
-              <tr>
-                <th scope="row" colSpan={5}>
-                  Expenses (table fee + extra)
-                </th>
-                <td className="numeric">{formatCents(info.expensesCents, currency)}</td>
-                <td />
-              </tr>
-              <tr>
-                <th scope="row" colSpan={5}>
-                  Profit
-                </th>
-                <td className="numeric">{formatCents(info.profitCents, currency)}</td>
-                <td />
-              </tr>
-            </tfoot>
-          )}
         </table>
-        {sales.data && saleRows.length === 0 && (
-          <p className="empty-state">No sales recorded for this market yet</p>
-        )}
-      </div>
+      </DetailTableSection>
 
       {tipRows.length > 0 && (
-        <div className="table-wrap">
+        <DetailTableSection title="Tip entries" caption="Tip entries">
           <table className="table">
-            <caption>Tip entries</caption>
+            <caption className="table__caption--visually-hidden">Tip entries</caption>
             <thead>
               <tr>
                 <th>ID</th>
@@ -298,7 +283,7 @@ export function MarketDetailPage() {
                   }}
                 >
                   <td>{sale.id}</td>
-                  <td>{formatDate(sale.soldAt)}</td>
+                  <td className="table__nowrap">{formatDate(sale.soldAt)}</td>
                   <td className="numeric">{formatCents(saleTotal(sale), sale.originalCurrency)}</td>
                   <td className="table__action">
                     <button
@@ -317,7 +302,7 @@ export function MarketDetailPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </DetailTableSection>
       )}
 
       {info && formState?.kind === 'sale' && (

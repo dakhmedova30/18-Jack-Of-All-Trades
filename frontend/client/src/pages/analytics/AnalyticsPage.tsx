@@ -41,7 +41,7 @@ function AnalyticsHeader({ actions }: { actions?: ReactNode }) {
   return (
     <>
       <div className="analytics-header">
-        <div>
+        <div className="analytics-header__description">
           <h1>Analytics</h1>
           <p className="muted">
             Revenue, expenses and profit over the period you choose, where your revenue comes from
@@ -49,19 +49,21 @@ function AnalyticsHeader({ actions }: { actions?: ReactNode }) {
           </p>
           <ExpenseScopeNotice />
         </div>
-        {actions}
+        {actions && <div className="analytics-header__actions">{actions}</div>}
       </div>
-      <nav className="analytics-sections" aria-label="Deeper analytics">
-        {ANALYTICS_SECTIONS.map(({ to, title, description, icon: SectionIcon }) => (
-          <Link key={to} to={to} className="analytics-section-link">
-            <SectionIcon />
-            <span>
-              <span className="analytics-section-link__title">{title}</span>
-              <span className="analytics-section-link__text">{description}</span>
-            </span>
-          </Link>
-        ))}
-      </nav>
+      <div className="analytics-sections-container">
+        <nav className="analytics-sections" aria-label="Deeper analytics">
+          {ANALYTICS_SECTIONS.map(({ to, title, description, icon: SectionIcon }) => (
+            <Link key={to} to={to} className="analytics-section-link">
+              <SectionIcon />
+              <span className="analytics-section-link__content">
+                <span className="analytics-section-link__title">{title}</span>
+                <span className="analytics-section-link__text">{description}</span>
+              </span>
+            </Link>
+          ))}
+        </nav>
+      </div>
     </>
   );
 }
