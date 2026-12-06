@@ -3,6 +3,7 @@ import type { AnalyticsSummary, Expense, InventoryInsights, Sale } from '../type
 import { useCurrency } from '../hooks/useCurrency';
 import { usePreferences } from '../hooks/usePreferences';
 import { formatCents, formatCentsCompact } from '../utils/money';
+import { FitWidth } from './analytics/ChartCard';
 import { ChartLegend, LineChart } from './analytics/charts';
 
 /**
@@ -206,7 +207,7 @@ const X_AXIS_TITLES: Record<AnalyticsSummary['granularity'], string> = {
 
 /**
  * Analytics: the Revenue Overview chart for the last `days` days (whatever "Show" is set to), one
- * line per category, with axis titles and the legend down the right-hand side.
+ * line per category, with axis titles and the legend beside or below it depending on card width.
  */
 export function AnalyticsPreview({
   summary,
@@ -225,15 +226,19 @@ export function AnalyticsPreview({
           <div className="home-chart">
             <span className="home-chart__y-title">Revenue ({currency})</span>
             <div className="home-chart__plot">
-              <LineChart
-                categories={data.bucketLabels}
-                series={data.revenueSeries}
-                ariaLabel={`Revenue overview, last ${days} days`}
-                width={460}
-                height={240}
-                formatValue={(cents) => formatCentsCompact(cents, currency)}
-                formatTooltip={(cents) => formatCents(cents, currency)}
-              />
+              <FitWidth fallback={460}>
+                {(width) => (
+                  <LineChart
+                    categories={data.bucketLabels}
+                    series={data.revenueSeries}
+                    ariaLabel={`Revenue overview, last ${days} days`}
+                    width={width}
+                    height={170}
+                    formatValue={(cents) => formatCentsCompact(cents, currency)}
+                    formatTooltip={(cents) => formatCents(cents, currency)}
+                  />
+                )}
+              </FitWidth>
               <span className="home-chart__x-title">{X_AXIS_TITLES[data.granularity]}</span>
             </div>
             <div className="home-chart__legend">

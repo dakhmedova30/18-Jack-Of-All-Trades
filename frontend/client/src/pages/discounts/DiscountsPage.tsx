@@ -9,6 +9,7 @@ import {
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PlusIcon, TrashIcon } from '../../components/icons';
 import { TagList } from '../../components/TagList';
+import { Toolbar } from '../../components/Toolbar';
 import { useLoad } from '../../hooks/useLoad';
 import type { Discount, DiscountInput } from '../../types';
 import { formatCents } from '../../utils/money';
@@ -43,12 +44,31 @@ function describe(discount: Discount): string {
 
 export function DiscountsPage() {
   const { data, error, loading, reload } = useLoad(listDiscounts);
+  const [searchInput, setSearchInput] = useState('');
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [formState, setFormState] = useState<FormState>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
 
   const discounts = data ?? [];
-  const allSelected = discounts.length > 0 && discounts.every((entry) => selected.has(entry.id));
+  const search = searchInput.trim().toLowerCase();
+  const filteredDiscounts = discounts.filter((discount) =>
+    [
+      discount.id,
+      discount.name,
+      discount.isCharge ? 'Charge' : '',
+      discount.appliesTo ?? 'All items',
+      discount.kind === 'SOLID' && discount.valueType === 'PERCENT'
+        ? 'Percentage'
+        : KIND_NAMES[discount.kind],
+      describe(discount),
+      discount.currency,
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(search),
+  );
+  const allSelected =
+    filteredDiscounts.length > 0 && filteredDiscounts.every((entry) => selected.has(entry.id));
 
   function toggleSelected(id: number) {
     setSelected((current) => {
@@ -86,21 +106,23 @@ export function DiscountsPage() {
         </p>
       </div>
 
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button type="button" className="button" onClick={() => setFormState({ mode: 'create' })}>
-            Add <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selected.size === 0}
-            onClick={() => setDeleteTarget({ kind: 'bulk', ids: [...selected] })}
-          >
-            Bulk Delete{selected.size > 0 && ` (${selected.size})`} <TrashIcon />
-          </button>
-        </div>
-      </div>
+      <Toolbar
+        search={
+          <div className="search">
+            <input
+              id="discounts-search"
+              type="search"
+              placeholder="Search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              aria-label="Search discounts by name, type, tag or details"
+            />
+          </div>
+        }
+        onAdd={() => setFormState({ mode: 'create' })}
+        selectedCount={selected.size}
+        onDelete={() => setDeleteTarget({ kind: 'bulk', ids: [...selected] })}
+      />
 
       {error && (
         <div className="banner banner--error" role="alert">
@@ -119,11 +141,16 @@ export function DiscountsPage() {
                 <input
                   type="checkbox"
                   checked={allSelected}
-                  onChange={() =>
-                    setSelected(
-                      allSelected ? new Set() : new Set(discounts.map((entry) => entry.id)),
-                    )
-                  }
+                  onChange={() => {
+                    setSelected((current) => {
+                      const next = new Set(current);
+                      for (const discount of filteredDiscounts) {
+                        if (allSelected) next.delete(discount.id);
+                        else next.add(discount.id);
+                      }
+                      return next;
+                    });
+                  }}
                   aria-label="Select all discounts"
                 />
               </th>
@@ -137,7 +164,7 @@ export function DiscountsPage() {
             </tr>
           </thead>
           <tbody>
-            {discounts.map((discount) => (
+            {filteredDiscounts.map((discount) => (
               <tr
                 key={discount.id}
                 className="table__row"
@@ -206,6 +233,9 @@ export function DiscountsPage() {
               Add <PlusIcon />
             </button>
           </div>
+        )}
+        {data && discounts.length > 0 && filteredDiscounts.length === 0 && (
+          <p className="empty-state">No discounts match your search.</p>
         )}
       </div>
 

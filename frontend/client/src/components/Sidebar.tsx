@@ -38,7 +38,11 @@ export function Sidebar({ onClose, active = true }: SidebarProps) {
           <NotificationBell key={active ? 'active' : 'inactive'} />
         </div>
       </div>
-      <SidebarNav />
+      <SidebarNav
+        onNavigate={() => {
+          if (window.matchMedia('(max-width: 720px)').matches) onClose();
+        }}
+      />
 
       <div className="sidebar__account">
         {/* Shows the profile picture, or the business's initials (e.g. DB) if there isn't one. */}

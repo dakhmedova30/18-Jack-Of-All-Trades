@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ExpenseScopeNotice } from '../components/ExpenseScopeNotice';
+import { Select } from '../components/Select';
 import { Link } from 'react-router-dom';
 import { useAnalyticsSummary } from '../hooks/useAnalyticsSummary';
 import { useAuth } from '../hooks/useAuth';
@@ -119,7 +120,7 @@ export function HomePage() {
         </div>
         <div className="filter-field">
           <label htmlFor="home-range">Show</label>
-          <select
+          <Select
             id="home-range"
             value={range}
             onChange={(event) => changeRange(event.target.value as AnalyticsRange)}
@@ -129,7 +130,7 @@ export function HomePage() {
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
       <KpiStrip summary={summary} range={option} />

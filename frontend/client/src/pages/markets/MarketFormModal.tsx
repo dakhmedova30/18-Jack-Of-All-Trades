@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, getErrorMessage } from '../../api/http';
 import { FormRow } from '../../components/FormRow';
 import { Modal } from '../../components/Modal';
+import { Select } from '../../components/Select';
 import { SelectWithAddRow } from '../../components/SelectWithAddRow';
 import { useCurrency } from '../../hooks/useCurrency';
 import {
@@ -321,7 +322,7 @@ export function MarketFormModal({ market, knownTags, onCancel, onSubmit }: Marke
           )}
         </FormRow>
         <FormRow label="Currency" htmlFor="market-currency">
-          <select
+          <Select
             id="market-currency"
             value={currency}
             onChange={(event) => touch(setCurrency)(event.target.value as CurrencyCode)}
@@ -331,7 +332,7 @@ export function MarketFormModal({ market, knownTags, onCancel, onSubmit }: Marke
                 {code}
               </option>
             ))}
-          </select>
+          </Select>
         </FormRow>
         <FormRow label={`Table fee (${currency})`} htmlFor="market-fee" error={errors.tableFee}>
           <input
@@ -365,7 +366,7 @@ export function MarketFormModal({ market, knownTags, onCancel, onSubmit }: Marke
           />
         </FormRow>
         <FormRow label="Status" htmlFor="market-status">
-          <select
+          <Select
             id="market-status"
             value={status}
             onChange={(event) => touch(setStatus)(event.target.value as MarketStatus)}
@@ -375,10 +376,10 @@ export function MarketFormModal({ market, knownTags, onCancel, onSubmit }: Marke
                 {STATUS_LABELS[option]}
               </option>
             ))}
-          </select>
+          </Select>
         </FormRow>
         <FormRow label="Going" htmlFor="market-going">
-          <select
+          <Select
             id="market-going"
             value={going}
             onChange={(event) => touch(setGoing)(event.target.value as MarketGoing)}
@@ -388,7 +389,7 @@ export function MarketFormModal({ market, knownTags, onCancel, onSubmit }: Marke
                 {GOING_LABELS[option]}
               </option>
             ))}
-          </select>
+          </Select>
         </FormRow>
 
         <SelectWithAddRow

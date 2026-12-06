@@ -13,11 +13,13 @@ import {
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PlusIcon, TrashIcon } from '../../components/icons';
 import { TagList } from '../../components/TagList';
+import { Toolbar } from '../../components/Toolbar';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useLoad } from '../../hooks/useLoad';
 import { usePreferences } from '../../hooks/usePreferences';
 import type { Commission, CommissionExpense, CommissionInput } from '../../types';
 import { formatCents } from '../../utils/money';
+import { matchesSearch } from '../../utils/search';
 import { CommissionFormModal } from './CommissionFormModal';
 
 type FormState = { kind: 'create' } | { kind: 'edit'; commission: Commission } | null;
@@ -31,14 +33,52 @@ export function CommissionsPage() {
   const orphanedExpenses = useLoad(listUnassignedCommissionExpenses);
   const { formatDate } = usePreferences();
   const accountCurrency = useCurrency();
+  const [searchInput, setSearchInput] = useState('');
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [selectedOrphanExpenses, setSelectedOrphanExpenses] = useState<Set<number>>(new Set());
   const [formState, setFormState] = useState<FormState>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
   const commissions = data ?? [];
   const detachedExpenses = orphanedExpenses.data ?? [];
+  const hasSearch = searchInput.trim() !== '';
+  const visibleCommissions = commissions.filter((commission) =>
+    matchesSearch(
+      searchInput,
+      commission.name,
+      commission.contact,
+      commission.request,
+      commission.receivedOn,
+      commission.deadline,
+      formatDate(commission.receivedOn),
+      formatDate(commission.deadline),
+      commission.currency,
+      ...commission.tags,
+    ),
+  );
+  const visibleDetachedExpenses = detachedExpenses.filter((expense) =>
+    matchesSearch(
+      searchInput,
+      expense.description,
+      expense.category,
+      expense.spentOn,
+      formatDate(expense.spentOn),
+      expense.currency,
+      ...expense.tags,
+    ),
+  );
+  const noCommissionMatches =
+    hasSearch && data !== undefined && !loading && visibleCommissions.length === 0;
+  const noDetachedExpenseMatches =
+    hasSearch &&
+    orphanedExpenses.data !== undefined &&
+    !orphanedExpenses.loading &&
+    visibleDetachedExpenses.length === 0;
   const allSelected =
-    commissions.length > 0 && commissions.every((commission) => selected.has(commission.id));
+    visibleCommissions.length > 0 &&
+    visibleCommissions.every((commission) => selected.has(commission.id));
+  const allDetachedExpensesSelected =
+    visibleDetachedExpenses.length > 0 &&
+    visibleDetachedExpenses.every((expense) => selectedOrphanExpenses.has(expense.id));
   const knownTags = [...new Set(commissions.flatMap((commission) => commission.tags))];
   const currency = commissions[0]?.currency ?? accountCurrency;
   const totals = commissions.reduce(
@@ -95,26 +135,35 @@ export function CommissionsPage() {
           Track requests, deadlines, itemized sales and expenses for each commission.
         </p>
       </div>
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button type="button" className="button" onClick={() => setFormState({ kind: 'create' })}>
-            Add <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selected.size === 0}
-            onClick={() =>
-              setDeleteTarget({
-                kind: 'commissions',
-                commissions: commissions.filter((commission) => selected.has(commission.id)),
-              })
-            }
-          >
-            Bulk Delete{selected.size > 0 && ` (${selected.size})`} <TrashIcon />
-          </button>
-        </div>
-      </div>
+      <Toolbar
+        search={
+          <div className="search">
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(event) => {
+                setSearchInput(event.target.value);
+                setSelected(new Set());
+                setSelectedOrphanExpenses(new Set());
+                setDeleteTarget(null);
+              }}
+              aria-label="Search commissions"
+              placeholder="Search"
+            />
+          </div>
+        }
+        onAdd={() => setFormState({ kind: 'create' })}
+        selectedCount={selected.size}
+        onDelete={() =>
+          setDeleteTarget({
+            kind: 'commissions',
+            commissions: commissions.filter((commission) => selected.has(commission.id)),
+          })
+        }
+      />
+      {hasSearch && (
+        <p className="muted">Totals include all loaded commissions, not just matches.</p>
+      )}
       {error && (
         <div className="banner banner--error" role="alert">
           {error}{' '}
@@ -124,7 +173,7 @@ export function CommissionsPage() {
         </div>
       )}
       <div className={`table-wrap${loading && data ? ' is-loading' : ''}`}>
-        <table className="table">
+        <table className="table table--horizontal-scroll">
           <thead>
             <tr>
               <th className="table__check">
@@ -133,7 +182,9 @@ export function CommissionsPage() {
                   checked={allSelected}
                   onChange={() =>
                     setSelected(
-                      allSelected ? new Set() : new Set(commissions.map((entry) => entry.id)),
+                      allSelected
+                        ? new Set()
+                        : new Set(visibleCommissions.map((entry) => entry.id)),
                     )
                   }
                   aria-label="Select all commissions"
@@ -154,7 +205,7 @@ export function CommissionsPage() {
             </tr>
           </thead>
           <tbody>
-            {commissions.map((commission) => (
+            {visibleCommissions.map((commission) => (
               <tr
                 key={commission.id}
                 className="table__row"
@@ -190,8 +241,8 @@ export function CommissionsPage() {
                 <td className="table__description" title={commission.request}>
                   {commission.request || <span className="muted">—</span>}
                 </td>
-                <td>{formatDate(commission.receivedOn)}</td>
-                <td>{formatDate(commission.deadline)}</td>
+                <td className="table__nowrap">{formatDate(commission.receivedOn)}</td>
+                <td className="table__nowrap">{formatDate(commission.deadline)}</td>
                 <td>
                   <TagList tags={commission.tags} />
                 </td>
@@ -225,8 +276,15 @@ export function CommissionsPage() {
                 </td>
               </tr>
             ))}
+            {noCommissionMatches && (
+              <tr>
+                <td className="table__no-matches" colSpan={13}>
+                  No matches
+                </td>
+              </tr>
+            )}
           </tbody>
-          {commissions.length > 0 && (
+          {commissions.length > 0 && !noCommissionMatches && (
             <tfoot>
               <tr>
                 <th scope="row" colSpan={8}>
@@ -242,7 +300,7 @@ export function CommissionsPage() {
           )}
         </table>
         {!data && loading && <p className="empty-state">Loading…</p>}
-        {data && commissions.length === 0 && (
+        {!hasSearch && data && commissions.length === 0 && (
           <div className="empty-state">
             <p>Add your first commission to start tracking requests, sales and expenses</p>
             <button
@@ -262,42 +320,30 @@ export function CommissionsPage() {
             These expenses were kept when their commission was deleted. They are no longer included
             in a commission total.
           </p>
-          <div className="toolbar">
-            <button
-              type="button"
-              className="button button--secondary"
-              disabled={selectedOrphanExpenses.size === 0}
-              onClick={() =>
-                setDeleteTarget({
-                  kind: 'expenses',
-                  expenses: detachedExpenses.filter((expense) =>
-                    selectedOrphanExpenses.has(expense.id),
-                  ),
-                })
-              }
-            >
-              Delete detached expenses
-              {selectedOrphanExpenses.size > 0 && ` (${selectedOrphanExpenses.size})`} <TrashIcon />
-            </button>
-          </div>
+          <Toolbar
+            selectedCount={selectedOrphanExpenses.size}
+            onDelete={() =>
+              setDeleteTarget({
+                kind: 'expenses',
+                expenses: visibleDetachedExpenses.filter((expense) =>
+                  selectedOrphanExpenses.has(expense.id),
+                ),
+              })
+            }
+          />
           <div className="table-wrap">
-            <table className="table">
+            <table className="table table--horizontal-scroll">
               <thead>
                 <tr>
                   <th className="table__check">
                     <input
                       type="checkbox"
-                      checked={
-                        detachedExpenses.length > 0 &&
-                        detachedExpenses.every((expense) => selectedOrphanExpenses.has(expense.id))
-                      }
+                      checked={allDetachedExpensesSelected}
                       onChange={() =>
                         setSelectedOrphanExpenses(
-                          detachedExpenses.every((expense) =>
-                            selectedOrphanExpenses.has(expense.id),
-                          )
+                          allDetachedExpensesSelected
                             ? new Set()
-                            : new Set(detachedExpenses.map((expense) => expense.id)),
+                            : new Set(visibleDetachedExpenses.map((expense) => expense.id)),
                         )
                       }
                       aria-label="Select all detached expenses"
@@ -314,7 +360,7 @@ export function CommissionsPage() {
                 </tr>
               </thead>
               <tbody>
-                {detachedExpenses.map((expense) => (
+                {visibleDetachedExpenses.map((expense) => (
                   <tr key={expense.id}>
                     <td className="table__check">
                       <input
@@ -332,7 +378,7 @@ export function CommissionsPage() {
                       />
                     </td>
                     <td>{expense.id}</td>
-                    <td>{formatDate(expense.spentOn)}</td>
+                    <td className="table__nowrap">{formatDate(expense.spentOn)}</td>
                     <td>{expense.description || <span className="muted">—</span>}</td>
                     <td>{expense.category || <span className="muted">—</span>}</td>
                     <td>
@@ -354,6 +400,13 @@ export function CommissionsPage() {
                     </td>
                   </tr>
                 ))}
+                {noDetachedExpenseMatches && (
+                  <tr>
+                    <td className="table__no-matches" colSpan={9}>
+                      No matches
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

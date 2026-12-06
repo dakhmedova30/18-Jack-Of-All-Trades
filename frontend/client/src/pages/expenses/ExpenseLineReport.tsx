@@ -280,7 +280,9 @@ function ReportFooter({
     <tfoot>
       <tr>
         <th scope="row">Grand total</th>
-        <td>{count} lines</td>
+        <td>
+          {count} {count === 1 ? 'line' : 'lines'}
+        </td>
         <td className="numeric">{formatCents(total, currency)}</td>
       </tr>
     </tfoot>

@@ -10,10 +10,12 @@ import {
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PlusIcon, TrashIcon } from '../../components/icons';
 import { TagList } from '../../components/TagList';
+import { Toolbar } from '../../components/Toolbar';
 import { useLoad } from '../../hooks/useLoad';
 import { usePreferences } from '../../hooks/usePreferences';
 import type { Market, MarketInput } from '../../types';
 import { formatCents } from '../../utils/money';
+import { matchesSearch } from '../../utils/search';
 import { MarketFormModal } from './MarketFormModal';
 
 type FormState = { mode: 'create' } | { mode: 'edit'; market: Market } | null;
@@ -35,12 +37,33 @@ function formatRange(start: string, end: string, format: (iso: string) => string
 export function MarketsPage() {
   const { data, error, loading, reload } = useLoad(listMarkets);
   const { formatDate } = usePreferences();
+  const [searchInput, setSearchInput] = useState('');
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [formState, setFormState] = useState<FormState>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
 
   const markets = data ?? [];
-  const allSelected = markets.length > 0 && markets.every((entry) => selected.has(entry.id));
+  const hasSearch = searchInput.trim() !== '';
+  const visibleMarkets = markets.filter((market) =>
+    matchesSearch(
+      searchInput,
+      market.name,
+      market.startDate,
+      market.endDate,
+      formatRange(market.startDate, market.endDate, formatDate),
+      market.location,
+      market.currency,
+      market.website,
+      market.status,
+      LABELS[market.status],
+      market.going,
+      LABELS[market.going],
+      ...market.tags,
+    ),
+  );
+  const noMatches = hasSearch && data !== undefined && !loading && visibleMarkets.length === 0;
+  const allSelected =
+    visibleMarkets.length > 0 && visibleMarkets.every((entry) => selected.has(entry.id));
   const knownTags = [...new Set(markets.flatMap((market) => market.tags))];
 
   // Markets can be in different currencies, so totals are kept per currency.
@@ -92,21 +115,27 @@ export function MarketsPage() {
         </p>
       </div>
 
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button type="button" className="button" onClick={() => setFormState({ mode: 'create' })}>
-            Add <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selected.size === 0}
-            onClick={() => setDeleteTarget({ kind: 'bulk', ids: [...selected] })}
-          >
-            Bulk Delete{selected.size > 0 && ` (${selected.size})`} <TrashIcon />
-          </button>
-        </div>
-      </div>
+      <Toolbar
+        search={
+          <div className="search">
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(event) => {
+                setSearchInput(event.target.value);
+                setSelected(new Set());
+                setDeleteTarget(null);
+              }}
+              aria-label="Search markets"
+              placeholder="Search"
+            />
+          </div>
+        }
+        onAdd={() => setFormState({ mode: 'create' })}
+        selectedCount={selected.size}
+        onDelete={() => setDeleteTarget({ kind: 'bulk', ids: [...selected] })}
+      />
+      {hasSearch && <p className="muted">Totals include all loaded markets, not just matches.</p>}
 
       {error && (
         <div className="banner banner--error" role="alert">
@@ -118,7 +147,7 @@ export function MarketsPage() {
       )}
 
       <div className={`table-wrap${loading && data ? ' is-loading' : ''}`}>
-        <table className="table">
+        <table className="table table--horizontal-scroll">
           <thead>
             <tr>
               <th className="table__check">
@@ -126,7 +155,9 @@ export function MarketsPage() {
                   type="checkbox"
                   checked={allSelected}
                   onChange={() =>
-                    setSelected(allSelected ? new Set() : new Set(markets.map((entry) => entry.id)))
+                    setSelected(
+                      allSelected ? new Set() : new Set(visibleMarkets.map((entry) => entry.id)),
+                    )
                   }
                   aria-label="Select all markets"
                 />
@@ -149,7 +180,7 @@ export function MarketsPage() {
             </tr>
           </thead>
           <tbody>
-            {markets.map((market) => (
+            {visibleMarkets.map((market) => (
               <tr
                 key={market.id}
                 className="table__row"
@@ -181,7 +212,9 @@ export function MarketsPage() {
                     {market.name}
                   </Link>
                 </td>
-                <td>{formatRange(market.startDate, market.endDate, formatDate)}</td>
+                <td className="table__nowrap">
+                  {formatRange(market.startDate, market.endDate, formatDate)}
+                </td>
                 <td>
                   {market.location ? (
                     <a
@@ -233,8 +266,15 @@ export function MarketsPage() {
                 </td>
               </tr>
             ))}
+            {noMatches && (
+              <tr>
+                <td className="table__no-matches" colSpan={16}>
+                  No matches
+                </td>
+              </tr>
+            )}
           </tbody>
-          {totals.length > 0 && (
+          {markets.length > 0 && !noMatches && (
             <tfoot>
               {totals.map((row) => (
                 <tr key={row.currency}>
@@ -255,7 +295,7 @@ export function MarketsPage() {
         </table>
 
         {!data && loading && <p className="empty-state">Loading…</p>}
-        {data && markets.length === 0 && (
+        {!hasSearch && data && markets.length === 0 && (
           <div className="empty-state">
             <p>Add your first market to start tracking sales</p>
             <button

@@ -5,6 +5,7 @@ import { getErrorMessage } from '../../api/http';
 import { listItems } from '../../api/items';
 import { FormRow } from '../../components/FormRow';
 import { Modal } from '../../components/Modal';
+import { Select } from '../../components/Select';
 import { PlusIcon, TrashIcon } from '../../components/icons';
 import {
   CURRENCY_CODES,
@@ -383,7 +384,7 @@ export function MarketSaleFormModal({
         </FormRow>
 
         <FormRow label="Currency" htmlFor="market-sale-currency">
-          <select
+          <Select
             id="market-sale-currency"
             value={currency}
             onChange={(event) => {
@@ -396,7 +397,7 @@ export function MarketSaleFormModal({
                 {code}
               </option>
             ))}
-          </select>
+          </Select>
         </FormRow>
 
         {lines.map((line, index) => {
@@ -411,7 +412,7 @@ export function MarketSaleFormModal({
               required
             >
               <div className="item-form__size sale-item-row">
-                <select
+                <Select
                   id={`market-sale-item-${index}`}
                   value={line.itemId}
                   aria-invalid={lineErrors[line.key] ? true : undefined}
@@ -431,7 +432,7 @@ export function MarketSaleFormModal({
                   {(target.miscId !== null || line.itemId === 'custom') && (
                     <option value="custom">One-time item</option>
                   )}
-                </select>
+                </Select>
                 {line.itemId === 'custom' && (
                   <input
                     aria-label={`Item ${index + 1} name`}

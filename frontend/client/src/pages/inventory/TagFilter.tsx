@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getErrorMessage } from '../../api/http';
 import { listItemTags } from '../../api/items';
+import { AnchoredPopup } from '../../components/AnchoredPopup';
 import type { ItemTagCount } from '../../types';
 
 interface TagFilterProps {
@@ -23,8 +24,8 @@ export function TagFilter({ value, onChange }: TagFilterProps) {
   const [open, setOpen] = useState(false);
   const [tags, setTags] = useState<ItemTagCount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -38,21 +39,8 @@ export function TagFilter({ value, onChange }: TagFilterProps) {
         if (!cancelled) setError(getErrorMessage(err));
       });
 
-    const onMouseDown = (event: MouseEvent) => {
-      if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        buttonRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', onMouseDown);
-    document.addEventListener('keydown', onKeyDown);
     return () => {
       cancelled = true;
-      document.removeEventListener('mousedown', onMouseDown);
-      document.removeEventListener('keydown', onKeyDown);
     };
   }, [open]);
 
@@ -75,7 +63,7 @@ export function TagFilter({ value, onChange }: TagFilterProps) {
   ];
 
   return (
-    <div className="filter-field tag-filter" ref={wrapperRef}>
+    <div className="filter-field tag-filter">
       <span id="inventory-tag-filter-label">Tags</span>
       <button
         ref={buttonRef}
@@ -89,13 +77,17 @@ export function TagFilter({ value, onChange }: TagFilterProps) {
       >
         {summary(value)}
       </button>
-      {open && (
-        <div
-          id="inventory-tag-filter-panel"
-          className="tag-filter__panel"
-          role="group"
-          aria-label="Filter items by tag"
-        >
+      <AnchoredPopup
+        triggerRef={buttonRef}
+        popupRef={panelRef}
+        open={open}
+        onClose={() => setOpen(false)}
+        className="tag-filter__panel"
+        id="inventory-tag-filter-panel"
+        role="group"
+        ariaLabel="Filter items by tag"
+      >
+        <div className="tag-filter__panel-scroll">
           {error && (
             <p className="field-error" role="alert">
               {error}
@@ -131,7 +123,7 @@ export function TagFilter({ value, onChange }: TagFilterProps) {
             </button>
           )}
         </div>
-      )}
+      </AnchoredPopup>
     </div>
   );
 }
