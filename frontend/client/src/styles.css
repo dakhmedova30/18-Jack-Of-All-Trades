@@ -2971,8 +2971,15 @@ select {
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* A field's error message takes its own line under the input instead of
+   squeezing the input beside it. */
+.settings-row__body > .field-error {
+  flex-basis: 100%;
 }
 
 .settings-checkbox {
