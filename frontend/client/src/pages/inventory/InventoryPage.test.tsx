@@ -164,7 +164,7 @@ describe('InventoryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Coffee');
     await user.type(screen.getByRole('textbox', { name: 'Qty' }), '5');
-    await user.type(screen.getByRole('textbox', { name: /^Price \(CAD\)/ }), '3.25');
+    await user.type(screen.getByRole('textbox', { name: /^Unit price \(CAD\)/ }), '3.25');
     await user.upload(
       screen.getByLabelText('Choose a photo'),
       new File(['png'], 'coffee.png', { type: 'image/png' }),
