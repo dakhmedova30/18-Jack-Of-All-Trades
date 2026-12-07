@@ -1,6 +1,7 @@
 package ca.jackofalltrades.miscellaneous;
 
 import ca.jackofalltrades.common.api.Ids;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Miscellaneous", description = "Groups of other sales and expenses, e.g. a clear-out sale.")
 @RestController
 @RequestMapping("/api/miscellaneous")
 public class MiscellaneousController {
