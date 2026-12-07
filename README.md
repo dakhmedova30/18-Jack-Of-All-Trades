@@ -48,8 +48,8 @@ Log in as the demo account, then:
 4. **Expenses:** click **Add** to record a cost. Each line either restocks a product (its stock goes up) or is a free-text cost such as rent, and can have a category, sub-category, manufacturer and type. Under **Filters**, narrow the list by category, sub-category, manufacturer, type or dates, and use **View** to group the lines by category or by manufacturer.
 5. **Discounts & Charges:** add a discount or charge once, for every item or for one tag: a solid amount or percentage, buy N get M, or price breaks. Then pick it when recording a sale.
 6. **Analytics:** pick any period with the date fields or the slider. Every card covers that period and names it at its top right. The page shows Net Profit, revenue and expenses, one chart with both over time, and **Revenue by Channel** and **Expenses by Tag** beside it. Open **Sales**, **Expenses** or **Inventory** (the links at the top, or under Analytics in the sidebar) for more:
-   - **Sales:** this month at a glance and best sellers, then charts of revenue per channel, number of sales, average sale, busiest days and revenue by channel. Tick channels under **Channels** to narrow every chart to them.
-   - **Expenses:** **Spent** (this month against last month), **Largest expense**, where the money goes and the top restock spending, then charts of spending per tag, costs and profit, and restocks against running costs. Tick tags under **Tags** to narrow the charts.
+   - **Sales:** the period's sales, average and largest sale, and best sellers, then charts of revenue per channel, number of sales, average sale, busiest days and revenue by channel. Tick channels under **Channels** to narrow the cards and charts to them.
+   - **Expenses:** **Spent** (against the same number of days before), **Largest expense**, where the money goes and the top restock spending, then charts of spending per tag, costs and profit, and restocks against running costs. Tick tags under **Tags** to narrow the cards and charts.
    - **Inventory:** stock value, **Low stock**, **Not selling** (in stock, but no sales this month) and **Tied up in unsold stock**, then charts of stock levels, stock value by tag, and days of stock left at the last 30 days' pace.
 
    Every chart has a **Show as a table** view.
@@ -116,17 +116,17 @@ The sample files in `docs/sample-data` contain example channel and item IDs, not
   ![Lighthouse accessibility score of 100 for the Home page](docs/screenshots/lighthouse.png)
   ![Lighthouse accessibility score of 96 for the Login page](docs/screenshots/lighthouse-login.png)
 
-- **Keyboard:** every workflow above works with Tab, Enter and Esc. Dialogs start on their first field, keep focus inside, and return it to the button that opened them ([#9](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/9), [#14](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/14)).
+- **Keyboard:** every workflow above works with Tab, Enter and Esc, except ticking the Analytics filters (see [Next steps](#next-steps)). Dialogs start on their first field, keep focus inside, and return it to the button that opened them ([#9](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/9), [#14](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/14)).
 - **Forms:** every field has a label; an error is tied to its field and read out by screen readers, and login and registration errors say what to fix ([#20](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/20)).
 - **Orientation:** each page has its own title, so screen readers announce where you are.
 - **Reading:** a body font designed for low-vision readers ([#22](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/22)), a text-size setting and dark mode (Settings > Appearance), reduced motion when the system asks for it, and a read-aloud reader ([#17](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/17)).
 
 ### Security
 
-- **Passwords** are hashed with BCrypt and must be at least 8 characters. Changing your email or password needs the current password and signs out your other devices.
+- **Passwords** are hashed with BCrypt and must be at least 8 characters, not all spaces. Changing your email or password needs the current password and signs out your other devices.
 - **Sessions** use an HttpOnly, SameSite=Lax cookie (Secure over HTTPS). Every `/api` endpoint except login, registration, the health check and public profiles requires a login.
 - **Authorization:** the server takes the business only from the session, never from the request, and every query is scoped to it. Asking for another business's record returns 404, and every module, including markets, the Online Shop, commissions, miscellaneous groups and discounts, has a test for this.
-- **Input validation:** every request body is validated, with a message per field (e.g. a price must be between 0.00 and 9,999,999.99, and quantities reject `2.7` and `"5"`).
+- **Input validation:** every request body is validated, with a message per field (e.g. a price must be between 0.00 and 9,999,999.99, quantities reject `2.7` and `"5"`, sales and expenses can be dated at most a year ahead, and a market's website must be an http or https address).
 - **SQL injection:** every query uses named parameters; sort columns come from a fixed list.
 - **Errors never expose internals:** clients get a short JSON message, e.g. `{"error":{"message":"Log in to continue"}}`; an unexpected error returns `"Internal server error"`, with details only in the server log.
 - **No secrets in the repo:** configuration comes from environment variables (templates in `backend/.env.example` and `frontend/client/.env.example`); the deploy hooks are GitHub secrets. Public profiles return only an allowlist of fields.
@@ -215,7 +215,7 @@ Backend (run from `backend/`):
 
 ### Running tests
 
-The backend has a JUnit 5 test suite (313 tests) covering the API endpoints, input
+The backend has a JUnit 5 test suite (332 tests) covering the API endpoints, input
 validation, auth and sessions, the sales, expense, analytics and notification
 calculations, discounts (including several on one sale), item photos, commissions, and the market, commission and
 miscellaneous sales groups. Tests run against a real PostgreSQL that Testcontainers starts in Docker, so
@@ -232,7 +232,7 @@ A passing run ends with `Failures: 0, Errors: 0` and `BUILD SUCCESS`. The first 
 Maven dependencies and the Postgres image, so it takes a few minutes; after that it's about a
 minute.
 
-The frontend has a Vitest suite with React Testing Library (211 tests), covering login and
+The frontend has a Vitest suite with React Testing Library (220 tests), covering login and
 registration, protected routes, the inventory (with photos), sale, expense and discount forms,
 the toolbar's search, filters and selection actions, the market, Online Shop, commission and
 miscellaneous pages, Home, Analytics and its charts, CSV parsing, and the date and money helpers. It runs in a simulated browser (jsdom) with the API mocked, so it needs neither
@@ -243,12 +243,12 @@ cd frontend
 npm test
 ```
 
-The end-to-end tests (`frontend/e2e`, Playwright; 10 tests) drive Chromium through the real app: register,
+The end-to-end tests (`frontend/e2e`, Playwright; 13 tests) drive Chromium through the real app: register,
 log out and back in, pages that need a login, adding an item and selling some (stock goes down,
 and the sale shows on Home and in Analytics), adding an expense, and a sale that brings an item
 to low stock showing in the bell without a reload, the Inventory tag filter, the channel
-and tag menus on Sales and Expense Analytics, and the Home and Analytics layouts as the
-sidebar opens and closes. Each test registers its own
+and tag menus on Sales and Expense Analytics, the Home and Analytics layouts as the
+sidebar opens and closes, and the account menu and notification panel closing. Each test registers its own
 new business, so tests never share data and can run against any database. To run them locally,
 start the backend and the web app as in [Setup](#setup), then:
 
@@ -377,11 +377,11 @@ the net change has to be in stock: if the edit/delete would leave an item with
 less than zero in stock (its restocked units were sold), it is rejected with a 400.
 
 Analytics groups sales and expenses by each record's first tag (top 3 by value;
-the rest fold into "Other"). `range` is one of `week` (last 7 days), `month`
-(month-to-date, by day), `ytd` (year-to-date, by month), or `12months` (default,
-trailing 12 months) — it's the one page-wide window: Revenue Overview, Expenses
-Overview, the Sales Overview donut, and Net Profit/Revenue/Expenses are all
-scoped to it, so changing it moves the whole page together.
+the rest fold into "Other"). Home's **Show** choice sends `range`: `week` (last 7
+days), `month` (this month, by day), `ytd` (this year, by month) or `12months`
+(the last 12 months, the default), each ending today. The Analytics pages send
+the chosen dates as `from` and `to` instead, and every card and chart on the page
+covers them.
 
 ### Configuration
 
@@ -508,8 +508,9 @@ Logins for these accounts are handed over separately through a secure, one-time 
 Everything the team built is merged into `main` and described above; the [Project History](#project-history) lists what each stage added. Known gaps, roughly in order of how much they matter to an owner:
 
 - **Mixed currencies on one page:** the totals row under Sales and Expenses adds up the page's amounts and shows them in the account currency, even when some records are in another currency.
+- **Editing an old sale recalculates its discounts:** a discount that still exists is worked out again from its current settings when its sale is edited, so changing a discount's amount and then editing an old sale changes that sale's total. A deleted discount keeps its saved amount. The fix is to keep each sale's discount amounts unless the owner picks the discount again.
 - **Time zone:** the app decides which day a record falls on, and what "today" is, in UTC. Settings > Account saves a time zone, but nothing uses it yet, so near midnight Home's ranges can roll over a few hours early or late. The fix is to group dates by the business's time zone in the analytics and period queries.
-- **Small fixes:** a product photo that fails to load shows the browser's broken-image icon instead of a placeholder; for Lighthouse 100 everywhere, make the date slider's handles at least 24px and underline the Register link; and a few buttons' screen-reader names don't contain their visible text (e.g. **Import / Export** is read as "Import or export CSV"), which trips up voice control.
+- **Small fixes:** a product photo that fails to load shows the browser's broken-image icon instead of a placeholder; for Lighthouse 100 everywhere, make the date slider's handles at least 24px and underline the Register link; a few buttons' screen-reader names don't contain their visible text (e.g. **Import / Export** is read as "Import or export CSV"), which trips up voice control; and the Analytics filter menus open at the end of the page, so Tab from their button doesn't reach the checkboxes (a mouse or touch works).
 
 ## Deployment and GitHub Workflow
 
@@ -542,7 +543,7 @@ Products also have a size, their own currency, an amount sold and an **Active** 
 
 Every list page now shares one toolbar: search, a **Filters** panel with a count of active filters and **Reset**, an **Import / Export** menu, and delete or profile actions that appear only once rows are ticked. Tables show a totals row, the sidebar becomes an overlay menu on phones, and tables scroll sideways instead of the page ([#50](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/50)). Profile settings now show which field the server rejected, under that field ([#48](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/48)).
 
-The demo account now also has sample markets, Online Shop expenses, commissions, a miscellaneous group and discounts ([#56](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/56)). The sales pages' API is described in `docs/api-contracts.md` and has its own Swagger UI groups ([#58](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/58)), with tests that each business sees only its own markets, commissions, groups and discounts, and that several discounts on one sale add up correctly ([#59](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/59)). Analytics' filter menus stay open while you tick several options, and the default dates end at today rather than at a record dated later, such as an upcoming market's fees ([#60](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/60)). Home and Analytics now count costs from every page: Online Shop, commission and miscellaneous expenses and market fees, not only Expenses records ([#57](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/57)).
+The demo account now also has sample markets, Online Shop expenses, commissions, a miscellaneous group and discounts ([#56](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/56)). The sales pages' API is described in `docs/api-contracts.md` and has its own Swagger UI groups ([#58](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/58)), with tests that each business sees only its own markets, commissions, groups and discounts, and that several discounts on one sale add up correctly ([#59](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/59)). Analytics' filter menus stay open while you tick several options, and the default dates end at today rather than at a record dated later, such as an upcoming market's fees ([#60](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/60)). Home and Analytics now count costs from every page: Online Shop, commission and miscellaneous expenses and market fees, not only Expenses records ([#57](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/57)). Fixes from a full-app bug hunt: a restock expense can be edited after some of it sold ([#61](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/61)); editing an old sale keeps a discount that was since deleted ([#62](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/62)); renaming an item tag keeps its discounts working, and the sale form flags a discount whose tag no item has ([#63](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/63)); nine smaller fixes, such as checking market dates and websites, limiting record dates to a year ahead, and Help topics for the newer pages ([#64](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/64)); the account menu closes again after you pick an option ([#65](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/65)); and the channel and tag filters on Sales and Expense Analytics narrow the cards as well as the charts ([#66](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/66)).
 
 ### D4
 
