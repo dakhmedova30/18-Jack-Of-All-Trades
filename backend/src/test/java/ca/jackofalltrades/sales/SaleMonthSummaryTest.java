@@ -42,6 +42,21 @@ class SaleMonthSummaryTest extends PostgresTestBase {
         return saleId;
     }
 
+    private int channelId(int businessId, String name) {
+        return jdbcClient.sql("SELECT id FROM channels WHERE business_id = :b AND name = :name")
+                .param("b", businessId).param("name", name)
+                .query(Integer.class).single();
+    }
+
+    /** As {@link #insertSale}, in the business's channel called {@code channel}. */
+    private int insertSale(int businessId, OffsetDateTime soldAt, int totalCents, String channel) {
+        int saleId = insertSale(businessId, soldAt, totalCents);
+        jdbcClient.sql("UPDATE sales SET channel_id = :c WHERE id = :id")
+                .param("c", channelId(businessId, channel)).param("id", saleId)
+                .update();
+        return saleId;
+    }
+
     @Test
     void requiresLogin() throws Exception {
         mockMvc.perform(get("/api/sales/month-summary")).andExpect(status().isUnauthorized());
@@ -101,6 +116,29 @@ class SaleMonthSummaryTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.revenueCents").value(1200))
                 .andExpect(jsonPath("$.averageSaleCents").value(600))
                 .andExpect(jsonPath("$.largestSale.id").value(largest));
+    }
+
+    @Test
+    void channelIdCountsOnlyThoseChannelsSales() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        insertSale(business, MONTH_START, 100, "In person");
+        int largestInPerson = insertSale(business, MONTH_START.plusMinutes(1), 300, "In person");
+        int online = insertSale(business, MONTH_START.plusMinutes(2), 5000, "Online");
+        String inPerson = String.valueOf(channelId(business, "In person"));
+
+        mockMvc.perform(get("/api/sales/month-summary").param("channelId", inPerson).cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.saleCount").value(2))
+                .andExpect(jsonPath("$.revenueCents").value(400))
+                .andExpect(jsonPath("$.averageSaleCents").value(200))
+                .andExpect(jsonPath("$.largestSale.id").value(largestInPerson));
+        mockMvc.perform(get("/api/sales/month-summary")
+                        .param("channelId", inPerson, String.valueOf(channelId(business, "Online"))).cookie(cookie))
+                .andExpect(jsonPath("$.saleCount").value(3))
+                .andExpect(jsonPath("$.largestSale.id").value(online));
+        mockMvc.perform(get("/api/sales/month-summary").param("channelId", "0").cookie(cookie))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

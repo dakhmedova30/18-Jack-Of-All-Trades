@@ -33,8 +33,19 @@ class ItemInsightsTest extends PostgresTestBase {
 
     /** Inserts a one-line sale directly, so stock is untouched and soldAt can be any time. */
     private void insertSale(int businessId, Instant soldAt, int itemId, String name, int quantity, int priceCents) {
-        int channel = jdbcClient.sql("SELECT id FROM channels WHERE business_id = :b ORDER BY id LIMIT 1")
-                .param("b", businessId).query(Integer.class).single();
+        insertSale(businessId, "In person", soldAt, itemId, name, quantity, priceCents);
+    }
+
+    private int channelId(int businessId, String name) {
+        return jdbcClient.sql("SELECT id FROM channels WHERE business_id = :b AND name = :name")
+                .param("b", businessId).param("name", name)
+                .query(Integer.class).single();
+    }
+
+    /** As the other insertSale, in the business's channel called {@code channelName}. */
+    private void insertSale(int businessId, String channelName, Instant soldAt, int itemId, String name,
+            int quantity, int priceCents) {
+        int channel = channelId(businessId, channelName);
         int saleId = jdbcClient.sql("""
                         INSERT INTO sales (business_id, sold_at, channel_id) VALUES (:b, :soldAt, :c) RETURNING id
                         """)
@@ -129,6 +140,32 @@ class ItemInsightsTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.worstSeller.id").value(tote))
                 .andExpect(jsonPath("$.worstSeller.unitsSold").value(1))
                 .andExpect(jsonPath("$.worstSeller.revenueCents").value(2000));
+    }
+
+    @Test
+    void channelIdCountsOnlyThoseChannelsSalesAsSelling() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        Instant thisMonth = startOfThisMonth().plusSeconds(60);
+        int print = insertItem(business, "Print", 10, 1000);
+        int card = insertItem(business, "Card", 10, 500);
+        insertSale(business, "In person", thisMonth, print, "Print", 2, 1000);
+        insertSale(business, "Online", thisMonth, card, "Card", 5, 500);
+
+        mockMvc.perform(get("/api/items/insights").param("channelId", String.valueOf(channelId(business, "Online")))
+                        .cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bestSellers[*].name", contains("Card")))
+                .andExpect(jsonPath("$.worstSeller.id").value(card))
+                .andExpect(jsonPath("$.notSelling[*].name", contains("Print")))
+                // Stock value doesn't depend on channels.
+                .andExpect(jsonPath("$.stockValueCents").value(10 * 1000 + 10 * 500));
+        mockMvc.perform(get("/api/items/insights")
+                        .param("channelId", String.valueOf(channelId(business, "In person")))
+                        .param("channelId", String.valueOf(channelId(business, "Online")))
+                        .cookie(cookie))
+                .andExpect(jsonPath("$.bestSellers[*].name", contains("Card", "Print")))
+                .andExpect(jsonPath("$.notSelling").isEmpty());
     }
 
     @Test

@@ -4,6 +4,7 @@ import ca.jackofalltrades.auth.Business;
 import ca.jackofalltrades.auth.BusinessRepository;
 import ca.jackofalltrades.common.api.BadRequestException;
 import ca.jackofalltrades.common.api.ConflictException;
+import ca.jackofalltrades.common.api.FilterChoices;
 import ca.jackofalltrades.common.api.NotFoundException;
 import ca.jackofalltrades.common.api.Paginated;
 import ca.jackofalltrades.common.api.UtcPeriod;
@@ -102,9 +103,12 @@ public class ItemService {
      * Stock value, plus the best and worst sellers and unsold in-stock items over a period: the
      * last {@code days} days up to now; {@code from} to {@code to} (both included, UTC days); or,
      * with none of them, this UTC calendar month.
+     *
+     * @param channelIds only these channels' sales count as selling; null or empty for every
+     *     channel. Stock value doesn't depend on channels.
      */
     @Transactional(readOnly = true)
-    public InventoryInsights insights(Integer days, LocalDate from, LocalDate to) {
+    public InventoryInsights insights(Integer days, LocalDate from, LocalDate to, List<Integer> channelIds) {
         Instant start;
         Instant end;
         if (days != null) {
@@ -125,8 +129,9 @@ public class ItemService {
         long[] totals = queries.stockTotals(businessId, currency);
         // Every item that sold in the period, most first: the top few are the best sellers, the
         // last is the worst.
-        List<InventoryInsights.BestSeller> sellers = queries.sellers(businessId, start, end, currency);
-        ItemQueries.NotSelling notSelling = queries.notSelling(businessId, start, end);
+        List<Integer> channels = FilterChoices.ids(channelIds);
+        List<InventoryInsights.BestSeller> sellers = queries.sellers(businessId, start, end, channels, currency);
+        ItemQueries.NotSelling notSelling = queries.notSelling(businessId, start, end, channels);
         return new InventoryInsights(totals[0], totals[1], start, end,
                 sellers.stream().limit(BEST_SELLERS_LIMIT).toList(),
                 sellers.isEmpty() ? null : sellers.getLast(),

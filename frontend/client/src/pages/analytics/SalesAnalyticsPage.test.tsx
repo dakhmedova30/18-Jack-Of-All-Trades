@@ -306,8 +306,8 @@ describe('SalesAnalyticsPage charts', () => {
       expect(sales.getByText('sales in this period')).toBeInTheDocument();
       expect((await findPeriodCard('Average sale')).getByText('250.00 CAD')).toBeInTheDocument();
       expect((await findPeriodCard('Best sellers')).getByText('Flower Print')).toBeInTheDocument();
-      expect(saleApi.getSalesMonthSummary).toHaveBeenLastCalledWith(DEFAULT_PERIOD);
-      expect(itemApi.getInventoryInsights).toHaveBeenLastCalledWith(DEFAULT_PERIOD);
+      expect(saleApi.getSalesMonthSummary).toHaveBeenLastCalledWith(DEFAULT_PERIOD, undefined);
+      expect(itemApi.getInventoryInsights).toHaveBeenLastCalledWith(DEFAULT_PERIOD, undefined);
       // Each card names the dates its figures cover.
       for (const title of ['Sales', 'Average sale', 'Largest sale', 'Best sellers']) {
         expect(await timeframeOf(title)).toHaveTextContent(/^Dec 1, 2025.*Nov 20, 2026$/);
@@ -322,8 +322,8 @@ describe('SalesAnalyticsPage charts', () => {
         await (await findPeriodCard('Best sellers')).findByText('No sales in this period.'),
       ).toBeInTheDocument();
       const october = { from: '2026-10-01', to: '2026-11-20' };
-      expect(saleApi.getSalesMonthSummary).toHaveBeenLastCalledWith(october);
-      expect(itemApi.getInventoryInsights).toHaveBeenLastCalledWith(october);
+      expect(saleApi.getSalesMonthSummary).toHaveBeenLastCalledWith(october, undefined);
+      expect(itemApi.getInventoryInsights).toHaveBeenLastCalledWith(october, undefined);
       expect(await timeframeOf('Largest sale')).toHaveTextContent(/^Oct 1.*Nov 20, 2026$/);
     });
 
@@ -370,6 +370,47 @@ describe('SalesAnalyticsPage charts', () => {
       await userEvent.click(button);
       return { filters, button };
     }
+
+    it('narrows the cards to the ticked channels too', async () => {
+      const user = userEvent.setup();
+      vi.mocked(analyticsApi.getSalesTrends).mockResolvedValue(SOME_SALES);
+      // The server answers for whichever channels it's asked about: 6 sales in all, 3 Online.
+      vi.mocked(saleApi.getSalesMonthSummary).mockImplementation(async (_period, ids) => ({
+        periodStart: '2025-12-01T00:00:00Z',
+        periodEnd: '2026-11-21T00:00:00Z',
+        saleCount: ids?.join() === '1' ? 3 : 6,
+        revenueCents: 0,
+        averageSaleCents: 0,
+        largestSale: null,
+      }));
+      vi.mocked(itemApi.getInventoryInsights).mockImplementation(async (_scope, ids) => ({
+        stockValueCents: 0,
+        totalUnits: 0,
+        periodStart: '2025-12-01T00:00:00Z',
+        periodEnd: '2026-11-21T00:00:00Z',
+        bestSellers: [
+          ids?.join() === '1'
+            ? { id: 8, name: 'Sticker', unitsSold: 4, revenueCents: 400 }
+            : { id: 7, name: 'Flower Print', unitsSold: 9, revenueCents: 10800 },
+        ],
+        worstSeller: null,
+        notSelling: [],
+        notSellingValueCents: 0,
+      }));
+      render(<SalesAnalyticsPage />, { wrapper: Providers });
+      const sales = await findPeriodCard('Sales');
+      expect(await sales.findByText('6')).toBeInTheDocument();
+      expect((await findPeriodCard('Best sellers')).getByText('Flower Print')).toBeInTheDocument();
+
+      await openChannels();
+      await user.click(screen.getByRole('checkbox', { name: 'Online' }));
+      expect(await sales.findByText('3')).toBeInTheDocument();
+      expect(
+        await (await findPeriodCard('Best sellers')).findByText('Sticker'),
+      ).toBeInTheDocument();
+      expect(saleApi.getSalesMonthSummary).toHaveBeenLastCalledWith(DEFAULT_PERIOD, [1]);
+      expect(itemApi.getInventoryInsights).toHaveBeenLastCalledWith(DEFAULT_PERIOD, [1]);
+    });
 
     it('narrows every chart to the ticked channels, and Reset unticks them', async () => {
       const user = userEvent.setup();

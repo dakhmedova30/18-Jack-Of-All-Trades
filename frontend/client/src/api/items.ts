@@ -10,7 +10,7 @@ import type {
   Paginated,
   SortOrder,
 } from '../types';
-import { apiRequest } from './http';
+import { apiRequest, periodQuery } from './http';
 
 export interface ListItemsParams {
   page: number;
@@ -48,14 +48,18 @@ export function getLowStock(limit?: number): Promise<LowStock> {
  * Stock value, plus the top 3 sellers and in-stock items with no sales over a period.
  * @param scope A number of days up to now, a period (both days included), or nothing for this
  *   calendar month.
+ * @param channelIds With a period or nothing: only these channels' sales count as selling; all of
+ *   them without. Stock value doesn't depend on channels.
  */
-export function getInventoryInsights(scope?: number | DateRange): Promise<InventoryInsights> {
-  if (scope === undefined) return apiRequest('/items/insights');
+export function getInventoryInsights(
+  scope?: number | DateRange,
+  channelIds?: number[],
+): Promise<InventoryInsights> {
   const query =
     typeof scope === 'number'
-      ? new URLSearchParams({ days: String(scope) })
-      : new URLSearchParams({ from: scope.from, to: scope.to });
-  return apiRequest(`/items/insights?${query}`);
+      ? `?${new URLSearchParams({ days: String(scope) })}`
+      : periodQuery(scope, { channelId: channelIds });
+  return apiRequest(`/items/insights${query}`);
 }
 
 export function createItem(input: ItemInput): Promise<Item> {

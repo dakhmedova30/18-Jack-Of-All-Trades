@@ -8,6 +8,7 @@ import ca.jackofalltrades.analytics.AnalyticsWindow.Bucket;
 import ca.jackofalltrades.auth.Business;
 import ca.jackofalltrades.auth.BusinessRepository;
 import ca.jackofalltrades.common.api.BadRequestException;
+import ca.jackofalltrades.common.api.FilterChoices;
 import ca.jackofalltrades.common.api.NotFoundException;
 import ca.jackofalltrades.common.security.CurrentBusiness;
 import ca.jackofalltrades.currency.CurrencyTotals;
@@ -26,8 +27,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -102,7 +101,7 @@ public class SectionAnalyticsService {
     @Transactional(readOnly = true)
     public SalesTrends salesTrends(LocalDate today, LocalDate from, LocalDate to, List<Integer> channelIds) {
         AnalyticsWindow window = window(today, from, to);
-        List<Integer> onlyChannels = chosen(channelIds == null ? null : channelIds.stream());
+        List<Integer> onlyChannels = FilterChoices.ids(channelIds);
         int businessId = currentBusiness.id();
         String currency = business(businessId).getCurrency();
         Map<String, Integer> bucketIndex = bucketIndex(window);
@@ -162,8 +161,7 @@ public class SectionAnalyticsService {
     @Transactional(readOnly = true)
     public ExpenseTrends expenseTrends(LocalDate today, LocalDate from, LocalDate to, List<String> tags) {
         AnalyticsWindow window = window(today, from, to);
-        List<String> onlyTags = chosen(tags == null ? null
-                : tags.stream().filter(tag -> tag != null && !tag.isBlank()).map(String::strip));
+        List<String> onlyTags = FilterChoices.tags(tags);
         int businessId = currentBusiness.id();
         String currency = business(businessId).getCurrency();
         Map<String, Integer> bucketIndex = bucketIndex(window);
@@ -311,18 +309,6 @@ public class SectionAnalyticsService {
             list.add(new HashMap<>());
         }
         return list;
-    }
-
-    /**
-     * The channels or tags a filter chose, without nulls or repeats; null, meaning no narrowing,
-     * when none are left.
-     */
-    private static <T> List<T> chosen(Stream<T> values) {
-        if (values == null) {
-            return null;
-        }
-        List<T> chosen = values.filter(Objects::nonNull).distinct().toList();
-        return chosen.isEmpty() ? null : chosen;
     }
 
     /** Each bucket's key and its position, to file records by AnalyticsService.bucketKey. */

@@ -16,8 +16,8 @@ import { SalesCharts } from './SalesCharts';
 
 /**
  * /analytics/sales: the filters (the main Analytics page's dates, and sales channels) beside the
- * chosen period's sales count, average and largest sale, and best sellers; then charts of revenue
- * by channel, sales, average sale, busiest days and channels for that period and the channels.
+ * chosen period and channels' sales count, average and largest sale, and best sellers; then charts
+ * of revenue by channel, sales, average sale, busiest days and channels for the same choice.
  */
 export function SalesAnalyticsPage() {
   const dates = useAnalyticsDateRange();
@@ -29,7 +29,7 @@ export function SalesAnalyticsPage() {
     value: String(channel.id),
     label: channel.name,
   }));
-  // Ticking none or every channel shows them all, so neither narrows the charts.
+  // Ticking none or every channel shows them all, so neither narrows the cards or charts.
   const narrowed =
     options && ticked.length > 0 && ticked.length < options.length ? ticked.join(',') : '';
   // As with the dates, wait until the boxes stop changing before reloading.
@@ -62,14 +62,14 @@ export function SalesAnalyticsPage() {
                 error: channels.error,
                 value: ticked,
                 onChange: setTicked,
-                note: 'Narrows the charts below. Tick none or all to see every channel.',
+                note: 'Narrows the cards and charts. Tick none or all to see every channel.',
               }}
             />
           )}
         </div>
         <div className="panel-row">
           {period ? (
-            <SalesPeriodCards period={period.requested} />
+            <SalesPeriodCards period={period.requested} channelKey={channelKey} />
           ) : (
             // The cards wait for the dates. If those fail, the charts below say so, with Retry.
             <>
@@ -93,12 +93,19 @@ export function SalesAnalyticsPage() {
 }
 
 /**
- * The cards beside the filters, for one settled period (the channels narrow only the charts). A
- * new period reloads them, keeping the old figures, dimmed, until the new ones arrive.
+ * The cards beside the filters, for one settled period and choice of channels, so they always
+ * agree with the charts. A new choice reloads them, keeping the old figures, dimmed, until the new
+ * ones arrive.
  */
-function SalesPeriodCards({ period }: { period: DateRange }) {
-  const loadSummary = useCallback(() => getSalesMonthSummary(period), [period]);
-  const loadSellers = useCallback(() => getInventoryInsights(period), [period]);
+function SalesPeriodCards({ period, channelKey }: { period: DateRange; channelKey: string }) {
+  const loadSummary = useCallback(
+    () => getSalesMonthSummary(period, channelIds(channelKey)),
+    [period, channelKey],
+  );
+  const loadSellers = useCallback(
+    () => getInventoryInsights(period, channelIds(channelKey)),
+    [period, channelKey],
+  );
   const summary = useApiData(loadSummary);
   const sellers = useApiData(loadSellers);
   return (
@@ -123,7 +130,7 @@ interface SalesTrendsChartsProps {
  */
 function SalesTrendsCharts({ period, channelKey, channelNames }: SalesTrendsChartsProps) {
   const load = useCallback(
-    () => getSalesTrends(period, channelKey ? channelKey.split(',').map(Number) : undefined),
+    () => getSalesTrends(period, channelIds(channelKey)),
     [period, channelKey],
   );
   const trends = useApiData(load);
@@ -132,4 +139,9 @@ function SalesTrendsCharts({ period, channelKey, channelNames }: SalesTrendsChar
       {(data) => <SalesCharts data={data} period={period} channelNames={channelNames} />}
     </ChartSection>
   );
+}
+
+/** The channel ids in a channelKey, or undefined for every channel. */
+function channelIds(channelKey: string): number[] | undefined {
+  return channelKey ? channelKey.split(',').map(Number) : undefined;
 }

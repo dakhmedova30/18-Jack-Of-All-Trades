@@ -102,9 +102,11 @@ public class ItemQueries {
     /**
      * Every item with units sold in {@code [from, to)}, most units first (then most revenue, then
      * name). Only lines still linked to an item count: a deleted item has no place here.
+     *
+     * @param channelIds only these channels' sales count; null for every channel
      */
     public List<InventoryInsights.BestSeller> sellers(
-            int businessId, Instant from, Instant to, String targetCurrency) {
+            int businessId, Instant from, Instant to, List<Integer> channelIds, String targetCurrency) {
         List<RawBestSeller> rows = jdbcClient.sql("""
                         SELECT i.id, i.name, s.currency, SUM(si.quantity::bigint) AS units_sold,
                                SUM(si.total_cents::bigint) AS revenue_cents
@@ -112,11 +114,10 @@ public class ItemQueries {
                         JOIN sales s ON s.id = si.sale_id
                         JOIN items i ON i.id = si.item_id
                         WHERE s.business_id = :businessId AND s.sold_at >= :from AND s.sold_at < :to
+                        """ + channelCondition(channelIds) + """
                         GROUP BY i.id, i.name, s.currency
                         """)
-                .param("businessId", businessId)
-                .param("from", OffsetDateTime.ofInstant(from, ZoneOffset.UTC))
-                .param("to", OffsetDateTime.ofInstant(to, ZoneOffset.UTC))
+                .params(salesParams(businessId, from, to, channelIds))
                 .query((rs, rowNum) -> new RawBestSeller(
                         rs.getInt("id"),
                         rs.getString("name"),
@@ -141,8 +142,12 @@ public class ItemQueries {
                 .toList();
     }
 
-    /** In-stock items with no sale lines in {@code [from, to)}, by name. */
-    public NotSelling notSelling(int businessId, Instant from, Instant to) {
+    /**
+     * In-stock items with no sale lines in {@code [from, to)}, by name.
+     *
+     * @param channelIds only these channels' sales count; null for every channel
+     */
+    public NotSelling notSelling(int businessId, Instant from, Instant to, List<Integer> channelIds) {
         List<NotSellingRow> rows = jdbcClient.sql("""
                         SELECT i.id, i.name, i.quantity, i.quantity::bigint * i.unit_price_cents AS value_cents
                         FROM items i
@@ -153,17 +158,32 @@ public class ItemQueries {
                               JOIN sales s ON s.id = si.sale_id
                               WHERE si.item_id = i.id AND s.business_id = :businessId
                                 AND s.sold_at >= :from AND s.sold_at < :to
+                        """ + channelCondition(channelIds) + """
                           )
                         ORDER BY i.name ASC, i.id ASC
                         """)
-                .param("businessId", businessId)
-                .param("from", OffsetDateTime.ofInstant(from, ZoneOffset.UTC))
-                .param("to", OffsetDateTime.ofInstant(to, ZoneOffset.UTC))
+                .params(salesParams(businessId, from, to, channelIds))
                 .query((rs, rowNum) -> new NotSellingRow(new InventoryInsights.NotSellingItem(
                         rs.getInt("id"), rs.getString("name"), rs.getInt("quantity")), rs.getLong("value_cents")))
                 .list();
         return new NotSelling(rows.stream().map(NotSellingRow::item).toList(),
                 rows.stream().mapToLong(NotSellingRow::valueCents).sum());
+    }
+
+    /** Narrows a query on {@code sales s} to {@code :channelIds}, unless it's null (every channel). */
+    private static String channelCondition(List<Integer> channelIds) {
+        return channelIds == null ? "" : "AND s.channel_id IN (:channelIds)\n";
+    }
+
+    private static Map<String, Object> salesParams(int businessId, Instant from, Instant to, List<Integer> channelIds) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("businessId", businessId);
+        params.put("from", OffsetDateTime.ofInstant(from, ZoneOffset.UTC));
+        params.put("to", OffsetDateTime.ofInstant(to, ZoneOffset.UTC));
+        if (channelIds != null) {
+            params.put("channelIds", channelIds);
+        }
+        return params;
     }
 
     /**

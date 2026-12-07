@@ -15,9 +15,9 @@ import { ExpenseCharts } from './ExpenseCharts';
 
 /**
  * /analytics/expenses: the filters (the main Analytics page's dates, and expense tags) beside the
- * chosen period's spending against the days before it, its largest expense, where the money goes
- * and the items with the most restock spending; then charts of spending over time (a line per
- * tag), profit, restocks against running costs, and spending by tag, for that period and the tags.
+ * chosen period and tags' spending against the days before it, its largest expense, where the
+ * money goes and the items with the most restock spending; then charts of spending over time (a
+ * line per tag), profit, restocks against running costs, and spending by tag, for the same choice.
  */
 export function ExpenseAnalyticsPage() {
   const dates = useAnalyticsDateRange();
@@ -26,7 +26,7 @@ export function ExpenseAnalyticsPage() {
   const [ticked, setTicked] = useState<string[]>([]);
   // The tags expenses have (with "Untagged"), not the form's list: a removed tag stays on expenses.
   const tags = useApiData(getExpenseTagsInUse);
-  // Ticking none or every tag shows them all, so neither narrows the charts.
+  // Ticking none or every tag shows them all, so neither narrows the cards or charts.
   const narrowed = tags.data && ticked.length > 0 && ticked.length < tags.data.length ? ticked : [];
   // JSON, since a tag can contain a comma; as with the dates, it waits for the boxes to settle.
   const tagKey = useDebouncedValue(JSON.stringify(narrowed), RELOAD_DELAY_MS);
@@ -49,14 +49,18 @@ export function ExpenseAnalyticsPage() {
                 error: tags.error,
                 value: ticked,
                 onChange: setTicked,
-                note: "Narrows the charts below by each expense's first tag. Tick none or all to see every tag.",
+                note: "Narrows the cards and charts by each expense's first tag. Tick none or all to see every tag.",
               }}
             />
           )}
         </div>
         <div className="panel-row">
           {dates.data && period ? (
-            <ExpensePeriodCards period={period.requested} today={dates.data.today} />
+            <ExpensePeriodCards
+              period={period.requested}
+              tagKey={tagKey}
+              today={dates.data.today}
+            />
           ) : (
             // The cards wait for the dates. If those fail, the charts below say so, with Retry.
             <>
@@ -74,12 +78,23 @@ export function ExpenseAnalyticsPage() {
   );
 }
 
+interface ExpensePeriodCardsProps {
+  period: DateRange;
+  /** The chosen tags as a JSON list; "[]" for every expense. */
+  tagKey: string;
+  today: string;
+}
+
 /**
- * The cards beside the filters, for one settled period (the tags narrow only the charts). A new
- * period reloads them, keeping the old figures, dimmed, until the new ones arrive.
+ * The cards beside the filters, for one settled period and choice of tags, so they always agree
+ * with the charts. A new choice reloads them, keeping the old figures, dimmed, until the new ones
+ * arrive.
  */
-function ExpensePeriodCards({ period, today }: { period: DateRange; today: string }) {
-  const load = useCallback(() => getExpenseMonthBreakdown(period), [period]);
+function ExpensePeriodCards({ period, tagKey, today }: ExpensePeriodCardsProps) {
+  const load = useCallback(
+    () => getExpenseMonthBreakdown(period, chosenTags(tagKey)),
+    [period, tagKey],
+  );
   // One request for all four cards, so they always agree.
   const breakdown = useApiData(load);
   return (
@@ -102,17 +117,18 @@ interface ExpenseTrendsChartsProps {
  * ones dimmed.
  */
 function ExpenseTrendsCharts({ period, tagKey }: ExpenseTrendsChartsProps) {
-  const chosen = useMemo(() => JSON.parse(tagKey) as string[], [tagKey]);
-  const load = useCallback(
-    () => getExpenseTrends(period, chosen.length > 0 ? chosen : undefined),
-    [period, chosen],
-  );
+  const chosen = useMemo(() => chosenTags(tagKey), [tagKey]);
+  const load = useCallback(() => getExpenseTrends(period, chosen), [period, chosen]);
   const trends = useApiData(load);
   return (
     <ChartSection resource={trends} label="expense trends">
-      {(data) => (
-        <ExpenseCharts data={data} period={period} tags={chosen.length > 0 ? chosen : null} />
-      )}
+      {(data) => <ExpenseCharts data={data} period={period} tags={chosen ?? null} />}
     </ChartSection>
   );
+}
+
+/** The tags in a tagKey, or undefined for every tag. */
+function chosenTags(tagKey: string): string[] | undefined {
+  const tags = JSON.parse(tagKey) as string[];
+  return tags.length > 0 ? tags : undefined;
 }

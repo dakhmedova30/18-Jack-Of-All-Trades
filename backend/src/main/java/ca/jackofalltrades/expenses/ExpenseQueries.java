@@ -152,13 +152,14 @@ public class ExpenseQueries {
      * Spending in {@code [from, to)}, from merge-ui-mods' spendingByKind and topRestockItems, with
      * the whole of {@code [previousFrom, from)} to compare. A restock line whose item was later
      * deleted loses its item link, so it counts as a running cost.
+     *
+     * @param tags only costs whose first tag ("Untagged" for none) is one of these count; null for
+     *     every cost
      */
-    public ExpenseMonthBreakdown periodBreakdown(
-            int businessId, Instant previousFrom, Instant from, Instant to, int topLimit, String targetCurrency) {
-        Map<String, Object> params = Map.of(
-                "businessId", businessId,
-                "from", OffsetDateTime.ofInstant(from, ZoneOffset.UTC),
-                "to", OffsetDateTime.ofInstant(to, ZoneOffset.UTC));
+    public ExpenseMonthBreakdown periodBreakdown(int businessId, Instant previousFrom, Instant from, Instant to,
+            List<String> tags, int topLimit, String targetCurrency) {
+        Map<String, Object> params = periodParams(businessId, from, to, tags);
+        String tagCondition = firstTagIn("x.tags", tags);
 
         Map<String, long[]> byCurrency = jdbcClient.sql("""
                         SELECT x.currency,
@@ -166,6 +167,7 @@ public class ExpenseQueries {
                                COALESCE(SUM(x.total_cents) FILTER (WHERE NOT x.restock), 0) AS running_cents
                         FROM""" + " " + ALL_EXPENSE_LINES + """
                         WHERE x.business_id = :businessId AND x.at >= :from AND x.at < :to
+                        """ + tagCondition + """
                         GROUP BY x.currency
                         """)
                 .params(params)
@@ -180,6 +182,7 @@ public class ExpenseQueries {
                         JOIN expenses e ON e.id = ei.expense_id
                         JOIN items i ON i.id = ei.item_id
                         WHERE e.business_id = :businessId AND e.incurred_at >= :from AND e.incurred_at < :to
+                        """ + firstTagIn("e.tags", tags) + """
                         GROUP BY i.id, i.name, e.currency
                         """)
                 .params(params)
@@ -216,21 +219,36 @@ public class ExpenseQueries {
                 .limit(topLimit)
                 .toList();
         return new ExpenseMonthBreakdown(from, to, previousFrom, restock, running, restock + running,
-                periodTotal(businessId, previousFrom, from, targetCurrency),
-                largestExpense(params, targetCurrency), top);
+                periodTotal(periodParams(businessId, previousFrom, from, tags), tagCondition, targetCurrency),
+                largestExpense(params, tagCondition, targetCurrency), top);
     }
 
-    /** Spending in {@code [from, to)}: each currency's subtotal converted, then added up. */
-    private long periodTotal(int businessId, Instant from, Instant to, String targetCurrency) {
+    /** Narrows a query to {@code :tags} by the first tag of {@code column}, unless it's null (every cost). */
+    private static String firstTagIn(String column, List<String> tags) {
+        return tags == null ? "" : "AND COALESCE(" + column + "[1], 'Untagged') IN (:tags)\n";
+    }
+
+    private static Map<String, Object> periodParams(int businessId, Instant from, Instant to, List<String> tags) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("businessId", businessId);
+        params.put("from", OffsetDateTime.ofInstant(from, ZoneOffset.UTC));
+        params.put("to", OffsetDateTime.ofInstant(to, ZoneOffset.UTC));
+        if (tags != null) {
+            params.put("tags", tags);
+        }
+        return params;
+    }
+
+    /** Spending in the period {@code params} gives: each currency's subtotal converted, then added up. */
+    private long periodTotal(Map<String, Object> params, String tagCondition, String targetCurrency) {
         Map<String, Long> byCurrency = jdbcClient.sql("""
                         SELECT x.currency, SUM(x.total_cents) AS total_cents
                         FROM""" + " " + ALL_EXPENSE_LINES + """
                         WHERE x.business_id = :businessId AND x.at >= :from AND x.at < :to
+                        """ + tagCondition + """
                         GROUP BY x.currency
                         """)
-                .param("businessId", businessId)
-                .param("from", OffsetDateTime.ofInstant(from, ZoneOffset.UTC))
-                .param("to", OffsetDateTime.ofInstant(to, ZoneOffset.UTC))
+                .params(params)
                 .query((rs, rowNum) -> Map.entry(rs.getString("currency"), rs.getLong("total_cents")))
                 .list().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
@@ -242,11 +260,13 @@ public class ExpenseQueries {
      * fee and extra expenses count separately), each converted to the account's currency first,
      * as the largest sale is (the later one, then the higher id, on a tie); null with no expenses.
      */
-    private ExpenseMonthBreakdown.LargestExpense largestExpense(Map<String, Object> params, String targetCurrency) {
+    private ExpenseMonthBreakdown.LargestExpense largestExpense(Map<String, Object> params, String tagCondition,
+            String targetCurrency) {
         return jdbcClient.sql("""
                         SELECT x.source, x.id, x.at, x.description, x.currency, SUM(x.total_cents) AS total_cents
                         FROM""" + " " + ALL_EXPENSE_LINES + """
                         WHERE x.business_id = :businessId AND x.at >= :from AND x.at < :to
+                        """ + tagCondition + """
                         GROUP BY x.source, x.id, x.at, x.description, x.currency
                         """)
                 .params(params)
