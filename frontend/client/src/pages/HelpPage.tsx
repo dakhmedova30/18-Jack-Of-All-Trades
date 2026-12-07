@@ -20,6 +20,34 @@ const TOPICS: Topic[] = [
     ),
   },
   {
+    question: 'Where do market, Online Shop, commission and other sales go?',
+    answer: (
+      <>
+        Each kind has its own page under Sales in the sidebar, with its own sales, expenses and
+        profit. <Link to="/sales/in-person">In-Person Markets</Link> keeps each market's dates,
+        table fee and application status; <Link to="/sales/online">Online Shop</Link> has a page per
+        month; <Link to="/sales/commissions">Commissions</Link> tracks each request and its
+        deadline; and <Link to="/sales/misc">Miscellaneous</Link> holds groups for everything else,
+        including one-time items that aren't in Inventory. Each page's <strong>Add</strong> button
+        starts a new market, commission or group (on Online Shop, a sale or expense for that month);
+        open one to record its sales and expenses.
+      </>
+    ),
+  },
+  {
+    question: 'How do discounts and charges work?',
+    answer: (
+      <>
+        Set them up once on <Link to="/discounts">Discounts & Charges</Link>: an amount or
+        percentage off, buy some get some free, or price breaks, for every item or only items with
+        one tag. A charge, such as a card fee, adds to the sale instead. Then tick them when you
+        record a sale on a market, Online Shop, commission or miscellaneous page. Renaming a tag in
+        Settings keeps its discounts working; if no item has a discount's tag any more, the sale
+        form marks it as &ldquo;won&rsquo;t apply&rdquo;.
+      </>
+    ),
+  },
+  {
     question: 'How do I add or restock inventory?',
     answer: (
       <>
@@ -35,6 +63,18 @@ const TOPICS: Topic[] = [
       <>
         On <Link to="/expenses">Expenses</Link>, choose <strong>Add expense</strong>. Each line is
         either a restock of an item or a plain cost, such as rent or shipping.
+      </>
+    ),
+  },
+  {
+    question: 'What do the Analytics pages show?',
+    answer: (
+      <>
+        <Link to="/analytics">Analytics</Link> compares revenue, expenses and profit over time, and
+        its Inventory, Sales and Expenses pages go deeper into each. Pick the dates with the Start
+        and End fields or the slider; every chart and card covers those dates. Expenses here and on
+        Home include costs from every page: Expenses records, Online Shop, commission and
+        miscellaneous expenses, and each market's fees. Dates are grouped by UTC days.
       </>
     ),
   },

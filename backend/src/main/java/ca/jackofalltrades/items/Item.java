@@ -8,8 +8,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -184,6 +186,19 @@ public class Item {
         this.unitPriceCents = unitPriceCents;
         this.originalPrice = BigDecimal.valueOf(unitPriceCents, 2);
         this.originalCurrency = currency;
+    }
+
+    /**
+     * The price before the last currency conversion, if that conversion was from
+     * {@code targetCurrency} and the price hasn't been edited since. Converting back then restores
+     * it exactly, instead of rounding twice (24.00 CAD → USD → CAD would otherwise be 23.99).
+     */
+    public Optional<Integer> priceBeforeConversionFrom(String targetCurrency) {
+        boolean converted = originalCurrency != null && !originalCurrency.equals(currency);
+        if (!converted || !originalCurrency.equals(targetCurrency) || originalPrice == null) {
+            return Optional.empty();
+        }
+        return Optional.of(originalPrice.movePointRight(2).setScale(0, RoundingMode.HALF_UP).intValueExact());
     }
 
     public void convertPrice(int convertedPriceCents, String targetCurrency) {

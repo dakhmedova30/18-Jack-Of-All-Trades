@@ -54,7 +54,7 @@ class SaleMonthSummaryTest extends PostgresTestBase {
         mockMvc.perform(get("/api/sales/month-summary").cookie(cookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.periodStart").value(MONTH_START.toInstant().toString()))
-                .andExpect(jsonPath("$.periodEnd").value(MONTH_START.plusMonths(1).toInstant().toString()))
+                .andExpect(jsonPath("$.periodEnd").value(LocalDate.now(ZoneOffset.UTC).plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toString()))
                 .andExpect(jsonPath("$.saleCount").value(0))
                 .andExpect(jsonPath("$.revenueCents").value(0))
                 .andExpect(jsonPath("$.averageSaleCents").value(0))
@@ -67,7 +67,7 @@ class SaleMonthSummaryTest extends PostgresTestBase {
         Cookie theirs = registerAndLogin();
         int business = businessId(mine);
         insertSale(business, MONTH_START, 100);
-        int largest = insertSale(business, MONTH_START.plusDays(1), 201);
+        int largest = insertSale(business, MONTH_START.plusMinutes(1), 201);
         insertSale(business, MONTH_START.minusSeconds(1), 5000);         // last month
         insertSale(business, MONTH_START.plusMonths(1), 5000);           // next month
         insertSale(businessId(theirs), MONTH_START.plusHours(1), 5000);  // another business
@@ -77,7 +77,7 @@ class SaleMonthSummaryTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.revenueCents").value(301))
                 .andExpect(jsonPath("$.averageSaleCents").value(151))   // 150.5 rounds up
                 .andExpect(jsonPath("$.largestSale.id").value(largest))
-                .andExpect(jsonPath("$.largestSale.soldAt").value(MONTH_START.plusDays(1).toInstant().toString()))
+                .andExpect(jsonPath("$.largestSale.soldAt").value(MONTH_START.plusMinutes(1).toInstant().toString()))
                 .andExpect(jsonPath("$.largestSale.totalCents").value(201));
     }
 

@@ -145,12 +145,18 @@ export interface ExpenseMonthBreakdown {
   previousPeriodStart: string;
   /** Lines linked to an inventory item. */
   restockCents: number;
-  /** Free-text lines: rent, fees, supplies and so on. */
+  /**
+   * Everything else: free-text lines (rent, fees, supplies and so on) and the costs recorded on
+   * the Online Shop, Commissions, Miscellaneous and In-Person Markets pages.
+   */
   runningCents: number;
   totalCents: number;
   /** The spending in the period just before, to compare with. */
   previousTotalCents: number;
-  /** The period's costliest expense, in the account's currency; null with none. */
+  /**
+   * The period's costliest expense from any page, in the account's currency; null with none.
+   * `id` is the record's id on its own page.
+   */
   largestExpense: {
     id: number;
     incurredAt: string;
@@ -344,6 +350,8 @@ export interface SaleInput {
   tipCents?: number | null;
   /** Discounts and charges from the library, applied by the server. */
   discountIds?: number[];
+  /** On an edit, discount or charge lines whose discount was deleted, kept at their saved amount. */
+  keptAdjustmentIds?: number[];
 }
 
 export interface ExpenseItem {
@@ -494,7 +502,7 @@ export interface ExpenseTrends {
   revenueCents: number[];
   /** Expense lines linked to an item. */
   restockCents: number[];
-  /** Expense lines without an item, e.g. rent. */
+  /** Everything else, e.g. rent, and the costs recorded on the other sales pages. */
   runningCents: number[];
   /** Spending over time by first tag: the top 3 tags, then "Other" (last), lined up with `buckets`. */
   expenseSeries: AnalyticsTagSeries[];

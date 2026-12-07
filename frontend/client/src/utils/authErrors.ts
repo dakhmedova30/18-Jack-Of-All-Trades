@@ -31,6 +31,8 @@ export function checkAuthFields(
     errors.password = 'Enter your password';
   } else if (action === 'register' && fields.password.length < 8) {
     errors.password = 'Password must be at least 8 characters';
+  } else if (action === 'register' && !fields.password.trim()) {
+    errors.password = "Password can't be only spaces";
   }
   return errors;
 }

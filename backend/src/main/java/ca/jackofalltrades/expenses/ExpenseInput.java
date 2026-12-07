@@ -1,5 +1,6 @@
 package ca.jackofalltrades.expenses;
 
+import ca.jackofalltrades.common.api.AtMostAYearAhead;
 import ca.jackofalltrades.common.api.IsoOffsetDateTime;
 import ca.jackofalltrades.common.api.Tags;
 import jakarta.validation.Constraint;
@@ -28,6 +29,7 @@ import java.util.List;
 public record ExpenseInput(
         @NotNull(message = "Required")
         @IsoOffsetDateTime
+        @AtMostAYearAhead
         String incurredAt,
 
         @Size(max = 200, message = "Description must be at most 200 characters")

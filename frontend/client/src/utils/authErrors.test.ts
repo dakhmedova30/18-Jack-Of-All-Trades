@@ -26,6 +26,9 @@ describe('checkAuthFields', () => {
       email: 'Enter a valid email',
       password: 'Password must be at least 8 characters',
     });
+    expect(
+      checkAuthFields('register', { name: 'Shop', email: 'a@b.co', password: '        ' }),
+    ).toEqual({ password: "Password can't be only spaces" });
   });
 });
 

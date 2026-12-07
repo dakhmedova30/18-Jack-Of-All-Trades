@@ -3,7 +3,12 @@ import { getErrorMessage } from '../../api/http';
 import { FormRow } from '../../components/FormRow';
 import { Modal } from '../../components/Modal';
 import type { Market, Sale, SaleInput } from '../../types';
-import { dateInputValueToIso, isoToDateInputValue } from '../../utils/date';
+import {
+  dateInputValueToIso,
+  isoToDateInputValue,
+  latestRecordDate,
+  recordDateError,
+} from '../../utils/date';
 import { centsToInputValue, MAX_AMOUNT_CENTS, parseDollarsToCents } from '../../utils/money';
 
 interface TipFormModalProps {
@@ -27,10 +32,11 @@ export function TipFormModal({ market, channelId, sale, onCancel, onSubmit }: Ti
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    const soldAt = dateInputValueToIso(date);
+    const dateProblem = recordDateError(date);
+    const soldAt = dateProblem ? null : dateInputValueToIso(date);
     const cents = parseDollarsToCents(amount);
     const found: typeof errors = {};
-    if (!soldAt) found.date = 'Pick a date';
+    if (dateProblem) found.date = dateProblem;
     if (cents === null || cents <= 0 || cents > MAX_AMOUNT_CENTS)
       found.amount = 'Enter a number like 2 or 2.50';
     setErrors(found);
@@ -75,6 +81,7 @@ export function TipFormModal({ market, channelId, sale, onCancel, onSubmit }: Ti
           <input
             id="tip-date"
             type="date"
+            max={latestRecordDate()}
             value={date}
             aria-invalid={errors.date ? true : undefined}
             aria-describedby={errors.date ? 'tip-date-error' : undefined}

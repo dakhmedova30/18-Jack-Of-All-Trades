@@ -10,13 +10,15 @@ The JSON contract between the React client and the backend. It documents **what 
 
 Each section notes its source branch. Gaps the D2 user stories still need are listed in §8, and a known merge risk is in §9. Source files: `demo/server/src/modules/*/…routes.ts` and `demo/client/src/types.ts`.
 
+**Since D3** the API is the Java backend in `backend/`, and this file is kept up to date with it; the live list of endpoints is also at `/swagger-ui.html`. §4.2 to §4.6 cover the sales pages added after D3 (In-Person Markets, Online Shop, Commissions, Miscellaneous, and Discounts & Charges).
+
 ## 1. Rules for every endpoint
 
 - **Base path:** `/api`. Every endpoint except `/api/health` and `/api/auth/*` requires login; without a valid session → `401 "Log in to continue"`.
 - **Ownership:** each business only sees and changes its own data. Another business's id behaves like a nonexistent one (`404`, or `400 "Item 7 does not exist"` when referenced in a request body).
 - **JSON:** camelCase field names. Money is **integer cents** in fields ending in `Cents` (`1200` = $12.00). Timestamps are ISO-8601 strings; ids are numbers.
 - **Status codes:** `POST` creates → `201`; `DELETE` → `204` with an empty body.
-- **"This month"** in the summary endpoints means the current **UTC** calendar month, as a `[periodStart, periodEnd)` range.
+- **"This month"** in the summary endpoints means the current **UTC** calendar month up to the end of today, as a `[periodStart, periodEnd)` range. Records dated later in the month (such as an upcoming market's fees) don't count until their day.
 
 ### Lists
 
@@ -45,7 +47,7 @@ Every error response has this shape:
 
 | Status | When |
 | --- | --- |
-| `400` | Invalid input, malformed JSON, not enough stock, referenced item doesn't exist, email already registered |
+| `400` | Invalid input, malformed JSON, a missing required query parameter (`Missing required parameter 'name'`), not enough stock, referenced item doesn't exist, email already registered |
 | `401` | Not logged in, or incorrect email or password |
 | `404` | Resource or route not found (including another business's id) |
 | `409` | A channel (§4.1) or expense tag (§5.1) with that name already exists |
@@ -74,7 +76,7 @@ One account is one business. Login sets a `jack_session` cookie that the browser
 | `PUT` | `/api/auth/me/logo` | the raw image bytes, same rules as the avatar | `200` `Business` | `400`, `401` |
 | `DELETE` | `/api/auth/me/logo` | — | `200` `Business` | `401` |
 | `DELETE` | `/api/auth/me` | `DeleteAccountInput` | `204`; the business and all its data are deleted, every session ends | `400` `Incorrect password`, `401` |
-| `PUT` | `/api/auth/me/password` | `ChangePasswordInput` | `204`; every other device is logged out | `400` (`Incorrect password`, too short, same as current), `401` |
+| `PUT` | `/api/auth/me/password` | `ChangePasswordInput` | `204`; every other device is logged out | `400` (`Incorrect password`, too short, only spaces, same as current), `401` |
 | `GET` | `/api/auth/sessions` | — | `200` `Session[]`, most recently active first | `401` |
 | `POST` | `/api/auth/sessions/logout-others` | — | `204`; every session but this one ends | `401` |
 | `GET` | `/api/auth/login-activity?limit` | — | `200` `LoginEvent[]`, newest first (`limit` 1 to 50, default 10; the newest 50 are kept) | `401` |
@@ -153,7 +155,7 @@ One account is one business. Login sets a `jack_session` cookie that the browser
 | --- | --- |
 | `name` | Business name; required; 1–120 characters, trimmed |
 | `email` | Required; valid address; ≤ 255 characters; trimmed and lowercased |
-| `password` | Register: 8–200 characters. Login: 1–200 characters |
+| `password` | Register: 8–200 characters, not only spaces (`Password can't be only spaces`). Login: 1–200 characters |
 
 **New businesses** start with four channels (§4.1): `In person`, `Online`, `Commission`, `Misc`; and five expense tags (§5.1): `supplier`, `supplies`, `rent`, `utilities`, `market`.
 
@@ -229,8 +231,8 @@ A page customers can read **without logging in**: the business's public details 
 | `GET` | `/api/items/insights` | query: `days` (optional, 1–365), or `from` and `to` (optional dates, both included) | `200` `InventoryInsights` |
 | `GET` | `/api/items/low-stock?limit` | — | `200` `LowStock` |
 | `GET` | `/api/items/tags` | — | `200` `{ name, itemCount }[]`, the tags in use, most used first |
-| `PUT` | `/api/items/tags?name=Old` | `{ "name": "New" }` | `200` `{ name, itemCount }`; renames the tag on every item that has it (an item that already has `New` just loses `Old`). `400` invalid name (same rules as an item tag); `404` no item has `Old` |
-| `DELETE` | `/api/items/tags?name=Old` | — | `204`; removes the tag from every item that has it (the items stay). `404` no item has it |
+| `PUT` | `/api/items/tags?name=Old` | `{ "name": "New" }` | `200` `{ name, itemCount }`; renames the tag on every item that has it (an item that already has `New` just loses `Old`), and on discounts that apply to `Old`. Renaming onto an existing tag merges the two, so the discounts for `Old` then apply to the items tagged `New` as well. Renaming a tag to its own name changes nothing. `400` invalid name (same rules as an item tag); `404` no item has `Old` |
+| `DELETE` | `/api/items/tags?name=Old` | — | `204`; removes the tag from every item that has it (the items stay). Discounts for it keep the tag and apply again once an item has it. `404` no item has it |
 | `GET` | `/api/items/{id}` | — | `200` `Item` |
 | `POST` | `/api/items` | `ItemInput` | `201` `Item` |
 | `PATCH` | `/api/items/{id}` | Partial `ItemInput` (at least one field) | `200` `Item` |
@@ -305,7 +307,7 @@ One photo per item, with the same upload rules as the profile picture (§2). Ite
 
 | Method | Path | Request body | Success |
 | --- | --- | --- | --- |
-| `GET` | `/api/sales?page&pageSize&search&sort&order&channelId&from&to` | — | `200` `Paginated<Sale>` |
+| `GET` | `/api/sales?page&pageSize&search&sort&order&channelId&marketId&commissionId&miscId&from&to` | — | `200` `Paginated<Sale>` |
 | `GET` | `/api/sales/month-summary?from&to` | — | `200` `SalesMonthSummary` |
 | `GET` | `/api/sales/{id}` | — | `200` `Sale` |
 | `POST` | `/api/sales` | `SaleInput` | `201` `Sale` |
@@ -314,7 +316,7 @@ One photo per item, with the same upload rules as the profile picture (§2). Ite
 | `POST` | `/api/sales/bulk-delete` | `{ "ids": [1, 2] }` (1–100 ids) | `200` `{ "deleted": 2 }` |
 
 - **List:** `search` matches tags, the description, the channel's name, or item names on the sale's lines. `sort` is `soldAt` (default), `id`, `total`, `tags` (first tag) or `channel` (channel name); `order` is `desc` (default) or `asc`. Sorting by `tags` or `channel` ignores case; untagged sales go last either way.
-- **Filters** (all optional, combined with each other and with `search`): `channelId` keeps one channel's sales (another business's channel matches nothing). `from` and `to` are dates (`2026-10-01`) and both ends are inclusive whole UTC days, as the app displays dates; either may be given alone. `400 'from' must be on or before 'to'` for a backwards range, `400 Invalid value for 'from'` for a value that isn't a real date, `400 'from' must be a date between the years 1 and 9999` outside those years, and a validation error on `channelId` below 1.
+- **Filters** (all optional, combined with each other and with `search`): `channelId` keeps one channel's sales (another business's channel matches nothing). `marketId`, `commissionId` and `miscId` keep the sales of one market (§4.2), commission (§4.4) or miscellaneous group (§4.5); the detail pages use them. `from` and `to` are dates (`2026-10-01`) and both ends are inclusive whole UTC days, as the app displays dates; either may be given alone. `400 'from' must be on or before 'to'` for a backwards range, `400 Invalid value for 'from'` for a value that isn't a real date, `400 'from' must be a date between the years 1 and 9999` outside those years, and a validation error on `channelId` below 1.
 - **`month-summary`:** this UTC month, or with `from` and `to` (dates, both included, whole UTC days) the period Sales Analytics' date filter chose. Give both or neither (`400 Give both 'from' and 'to', or neither`); `400 'from' must be on or before 'to'`; `400 The period must be shorter than 100 years`; `400 Invalid value for 'from'` for a value that isn't a date.
 
 ```json
@@ -328,15 +330,22 @@ One photo per item, with the same upload rules as the profile picture (§2). Ite
   "currency": "CAD", "originalAmount": 35.00, "originalCurrency": "CAD",
   "totalCents": 3500,
   "items": [
-    { "id": 101, "itemId": 7, "itemName": "Flower Print", "quantity": 2, "unitPriceCents": 1200, "totalCents": 2400 },
-    { "id": 102, "itemId": 9, "itemName": "Flower Keychain", "quantity": 1, "unitPriceCents": 1100, "totalCents": 1100 }
+    { "id": 101, "itemId": 7, "itemName": "Flower Print", "quantity": 2, "unitPriceCents": 1200, "totalCents": 2400,
+      "kind": "ITEM", "isFree": false, "isTrade": false, "discountId": null },
+    { "id": 102, "itemId": 9, "itemName": "Flower Keychain", "quantity": 1, "unitPriceCents": 1100, "totalCents": 1100,
+      "kind": "ITEM", "isFree": false, "isTrade": false, "discountId": null }
   ],
+  "marketId": null, "commissionId": null, "miscId": null,
   "createdAt": "2026-10-18T19:31:02.000Z",
   "updatedAt": "2026-10-18T19:31:02.000Z"
 }
 
 // SaleInput
 { "soldAt": "2026-10-18T15:30:00-04:00", "channelId": 1, "description": "", "tags": ["market"], "items": [{ "itemId": 7, "quantity": 2 }, { "itemId": 9, "quantity": 1 }] }
+
+// SaleInput for a market sale with a discount, a free item and a tip
+{ "soldAt": "2026-10-18T15:30:00-04:00", "channelId": 1, "marketId": 3, "discountIds": [2], "tipCents": 500,
+  "items": [{ "itemId": 7, "quantity": 3 }, { "itemId": 9, "quantity": 1, "isFree": true }] }
 
 // SalesMonthSummary
 {
@@ -357,21 +366,30 @@ were recorded in different currencies.
 
 | `SaleInput` field | Rules |
 | --- | --- |
-| `soldAt` | Required; ISO-8601 timestamp with an offset |
+| `soldAt` | Required; ISO-8601 timestamp with an offset, no more than a year from today (UTC): `Date can't be more than a year from today` |
 | `channelId` | Required; one of your channels (§4.1) |
 | `description` | Optional; ≤ 200 characters, trimmed; default `""`. Blank → the server writes it from the lines: `"Flower Print x 2, Flower Keychain x 1"` (cut to 200 characters with `…`) |
 | `tags` | As for items; default `[]` |
 | `items` | Up to 50 lines; each `quantity` is 1–1,000,000 and the total across lines is at most 100,000. Empty only when `tipCents` is provided. Inventory lines use one of your `itemId`s. A Miscellaneous sale may also include a one-time line with `itemId: null`, `itemName` and `unitPriceCents` (unless free or trade) |
+| `items[].unitPriceCents` | Optional; overrides the item's price for this sale (0–999,999,999) |
+| `items[].isFree`, `items[].isTrade` | Optional; a free or traded line takes stock but brings in no money (`unitPriceCents` 0) and gets no discount |
+| `marketId`, `commissionId`, `miscId` | Optional; one of your markets (§4.2), commissions (§4.4) or miscellaneous groups (§4.5). At most one of the three: `400 A sale can belong to only one market, commission, or miscellaneous group`; one that isn't yours → `400 Market 3 does not exist` |
+| `currency` | Optional; `CAD`, `USD`, `EUR`, `GBP` or `AUD`. Defaults to the sale's current currency, or the account's for a new sale. Item prices are converted into it |
+| `tipCents` | Optional; 1–999,999,999. Added as a `TIP` line |
+| `discountIds` | Optional; up to 10 of your discounts and charges (§4.6), each at most once. Each becomes a `DISCOUNT` (negative) or `CHARGE` line |
+| `keptAdjustmentIds` | Optional, edits only (`400 Only an edit can keep a deleted discount or charge`); ids of this sale's `DISCOUNT` or `CHARGE` lines whose discount was deleted, kept at their saved amount (see Behavior). With `discountIds`, at most 10 in all: `400 At most 10 discounts or charges` |
 
 **Behavior:**
 - A `channelId` that isn't one of yours → `400 Channel 3 does not exist`. It's checked before the lines.
 - An `itemId` that isn't one of yours → `400 Item 7 does not exist`.
-- Each line's price is the item's **current** `unitPriceCents`, copied into the sale. Later price changes don't affect past sales.
+- Each line's price is the item's **current** `unitPriceCents` (converted to the sale's currency if needed), unless the line gives its own; it is copied into the sale, so later price changes don't affect past sales. Editing a sale keeps the prices it already had, unless its currency changes.
+- A sale's lines have a `kind`: `ITEM` (sold items and one-time lines), `DISCOUNT`, `CHARGE` or `TIP`. Discounts are worked out on the paid `ITEM` lines whose item has the discount's `appliesTo` tag (all of them when it has none), in the order given; together, discounts never take off more than the paid items' total. A deleted discount leaves past sales as they were (`discountId` becomes `null`).
 - One-time lines are allowed when `miscId` is set. After the group is deleted, existing one-time lines can still be edited without increasing their quantity; they retain their name and price in sale history and do not change inventory.
 - Existing inactive items can remain on an edited sale, including free or trade lines, but their total quantity cannot increase.
 - Market and commission `revenueCents` include tips; `tipsCents` also reports them separately, and profit is revenue less expenses. Commission and Miscellaneous records include a `receivedOn` date; create requests that omit it default to the current date, while updates that omit it preserve the stored date. A commission deadline cannot precede that date.
 - `totalCents` (line and sale) is calculated by the server.
-- Discounts cannot reduce the item subtotal below zero; a repeated ID in `discountIds` is rejected.
+- Discounts cannot reduce the item subtotal below zero; a repeated ID in `discountIds` is rejected. On a discount or charge line, `unitPriceCents` is the full amount and `totalCents` the part that applies, which is less only for a kept deleted discount that the items can't cover.
+- Editing a sale recalculates its `discountIds` from the library. A discount or charge line whose discount was since deleted (`discountId: null`) can't be recalculated, so list its line `id` in `keptAdjustmentIds` to keep it at its saved amount (converted if the sale's currency changes); lines left out are removed. A kept discount never loses its full amount: if the items can't cover it, less of it applies and the rest applies again once they can. Another line of the sale → `400 Line 12 is not a deleted discount or charge on this sale`. Line ids change on every save, so an id that's no longer on the sale → `409 This sale changed since you opened it. Reload it and try again.`
 - Recording a sale decreases stock; editing restores the old lines and applies the new ones; deleting restores stock.
 - Not enough stock → `400 Not enough stock for "Flower Print" (have 1, need 2)`, and nothing is saved.
 - `largestSale` is `null` in a month with no sales; `averageSaleCents` is then `0`.
@@ -397,6 +415,185 @@ were recorded in different currencies.
 - `name`: required; 1–40 characters, trimmed. Names are unique per business, **ignoring case** (`etsy` conflicts with `Etsy`).
 - New businesses start with `In person`, `Online`, `Commission` and `Misc`.
 - The Online Shop uses the designated channel ID, so renaming it preserves its sales. Existing accounts whose channel was renamed before this update can choose it in Settings > Preferences. Changing the designation changes which historical sales appear in the shop.
+
+### 4.2 In-Person Markets: `/api/markets`
+
+Markets the business applied to or attended. A market's sales are ordinary sales with its `marketId` (§4), recorded on the "In person" channel by the app.
+
+| Method | Path | Request body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/markets` | — | `200` `Market[]`, newest year first, then by start date (not paginated) | — |
+| `GET` | `/api/markets/{id}` | — | `200` `Market` | `404 Market 3 not found` |
+| `POST` | `/api/markets` | `MarketInput` | `201` `Market` | `400` |
+| `PATCH` | `/api/markets/{id}` | `MarketInput`: **replaces** the whole market | `200` `Market` | `400`; `404` |
+| `DELETE` | `/api/markets/{id}` | — | `204`; also deletes its sales, putting their stock back | `404` |
+| `POST` | `/api/markets/bulk-delete` | `{ "ids": [1, 2] }` (1–100 ids) | `200` `{ "deleted": 2 }`; skips ids that aren't yours | `400` |
+
+```json
+// Market: every amount in the market's own currency
+{
+  "id": 3, "name": "Community Craft Fair", "startDate": "2026-11-17", "endDate": "2026-11-17",
+  "location": "Community Centre, Toronto", "tableFeeCents": 6000, "extraExpensesCents": 1500,
+  "currency": "CAD", "website": null, "status": "ACCEPTED", "going": "YES", "tags": ["craft fair"],
+  "expensesCents": 7500, "revenueCents": 9200, "tipsCents": 500, "salesCount": 3, "profitCents": 1700,
+  "createdAt": "2026-11-01T14:00:00Z", "updatedAt": "2026-11-01T14:00:00Z"
+}
+```
+
+| `MarketInput` field | Rules |
+| --- | --- |
+| `name` | Required; ≤ 120 characters, trimmed |
+| `startDate`, `endDate` | Required dates (`2026-11-17`); `endDate` on or after `startDate`, else `400 End date can't be before the start date` |
+| `location` | Optional; ≤ 200 characters; default `""` |
+| `tableFeeCents`, `extraExpensesCents` | Required; 0–999,999,999 |
+| `currency` | Required; `CAD`, `USD`, `EUR`, `GBP` or `AUD` |
+| `website` | Optional; ≤ 300 characters; blank → `null`. An http or https address (`fair.example.com` is saved as `https://fair.example.com`); anything else → `400 Enter a valid web address for website` |
+| `status` | Required; `PENDING`, `ACCEPTED`, `WAITLISTED` or `REJECTED` (the application) |
+| `going` | Required; `PENDING`, `YES` or `NO` |
+| `tags` | As for items |
+
+- `expensesCents` is the table fee plus extra expenses. `revenueCents` is the sum of the market's sales (tips included), converted to the market's currency; `tipsCents` is the tips alone; `salesCount` doesn't count tip-only sales. `profitCents` = `revenueCents − expensesCents`.
+
+### 4.3 Online Shop: `/api/online-shop`
+
+The shop's sales are ordinary sales on the channel chosen as the Online Shop channel (§4.1) with no market. Months aren't stored: they are grouped from those sales and the shop's expenses.
+
+| Method | Path | Request body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/online-shop/months?currency=CAD` | — | `200` `OnlineMonth[]`, newest first | `400` an unknown currency |
+| `POST` | `/api/online-shop/months/bulk-delete` | `{ "months": ["2026-10"] }` (1–100) | `200` `{ "deleted": 5 }`, the number of sales and expenses deleted | `400 Month must look like 2026-05` |
+| `GET` | `/api/online-shop/expenses?month=2026-10` | — | `200` `OnlineExpense[]`, newest first; every month without `month` | `400` |
+| `POST` | `/api/online-shop/expenses` | `OnlineExpenseInput` | `201` `OnlineExpense` | `400` |
+| `PATCH` | `/api/online-shop/expenses/{id}` | `OnlineExpenseInput`: **replaces** the entry | `200` `OnlineExpense` | `400`; `404 Online expense 4 not found` |
+| `DELETE` | `/api/online-shop/expenses/{id}` | — | `204` | `404` |
+| `POST` | `/api/online-shop/expenses/bulk-delete` | `{ "ids": [1, 2] }` (1–100 ids) | `200` `{ "deleted": 2 }` | `400` |
+
+```json
+// OnlineMonth: every amount converted to the requested currency (default CAD)
+{ "month": "2026-11", "salesCount": 5, "expensesCents": 2890, "revenueCents": 10500, "profitCents": 7610, "currency": "CAD" }
+
+// OnlineExpense
+{ "id": 4, "spentOn": "2026-11-17", "description": "Shipping supplies", "category": "shipping", "amountCents": 2250,
+  "currency": "CAD", "tags": [], "createdAt": "2026-11-17T15:00:00Z", "updatedAt": "2026-11-17T15:00:00Z" }
+
+// OnlineExpenseInput
+{ "spentOn": "2026-11-17", "description": "Shipping supplies", "category": "shipping", "amountCents": 2250, "currency": "CAD", "tags": [] }
+```
+
+- `OnlineExpenseInput`: `spentOn` (date, no more than a year from today, as a sale's `soldAt`) and `amountCents` (0–999,999,999) and `currency` are required; `description` ≤ 200 and `category` ≤ 60 characters, default `""`; `tags` as for items.
+- Deleting a month deletes that month's online sales (putting their stock back) and online expenses. Months are UTC calendar months.
+
+### 4.4 Commissions: `/api/commissions`
+
+Custom orders, each with its own sales (sales with its `commissionId`, §4) and expenses.
+
+| Method | Path | Request body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/commissions` | — | `200` `Commission[]`, soonest deadline first | — |
+| `GET` | `/api/commissions/{id}` | — | `200` `Commission` | `404 Commission 2 not found` |
+| `POST` | `/api/commissions` | `CommissionInput` | `201` `Commission` | `400` |
+| `PATCH` | `/api/commissions/{id}` | `CommissionInput`: **replaces** it | `200` `Commission` | `400`; `404` |
+| `DELETE` | `/api/commissions/{id}` | — | `204` | `404` |
+| `POST` | `/api/commissions/bulk-delete` | `{ "ids": [1, 2] }` (1–100 ids) | `200` `{ "deleted": 2 }` | `400` |
+| `GET` | `/api/commissions/{id}/expenses` | — | `200` `CommissionExpense[]`, newest first | `404` |
+| `POST` | `/api/commissions/{id}/expenses` | `CommissionExpenseInput` | `201` `CommissionExpense` | `400`; `404` |
+| `PATCH` | `/api/commissions/{id}/expenses/{expenseId}` | `CommissionExpenseInput` | `200` `CommissionExpense` | `400`; `404` |
+| `DELETE` | `/api/commissions/{id}/expenses/{expenseId}` | — | `204` | `404` |
+| `POST` | `/api/commissions/{id}/expenses/bulk-delete` | `{ "ids": [1, 2] }` | `200` `{ "deleted": 2 }` | `400`; `404` |
+| `GET` | `/api/commissions/expenses/unassigned` | — | `200` `CommissionExpense[]` whose commission was deleted | — |
+| `DELETE` | `/api/commissions/expenses/unassigned/{expenseId}` | — | `204` | `404` |
+| `POST` | `/api/commissions/expenses/unassigned/bulk-delete` | `{ "ids": [1, 2] }` | `200` `{ "deleted": 2 }` | `400` |
+
+```json
+// Commission: amounts in the account's currency
+{
+  "id": 2, "name": "Pet portrait for Sam", "contact": "sam@example.com",
+  "request": "Watercolour portrait of a golden retriever, 8x10", "receivedOn": "2026-11-07", "deadline": "2026-11-27",
+  "tags": ["portrait"], "salesCount": 1, "expensesCents": 1800, "revenueCents": 8500, "tipsCents": 0, "profitCents": 6700,
+  "currency": "CAD", "createdAt": "2026-11-07T15:00:00Z", "updatedAt": "2026-11-07T15:00:00Z"
+}
+
+// CommissionExpense (commissionId is null once its commission is deleted)
+{ "id": 9, "commissionId": 2, "spentOn": "2026-11-09", "description": "Watercolour paper", "category": "supplies",
+  "amountCents": 1800, "currency": "CAD", "tags": [], "createdAt": "2026-11-09T15:00:00Z", "updatedAt": "2026-11-09T15:00:00Z" }
+```
+
+| `CommissionInput` field | Rules |
+| --- | --- |
+| `name` | Required; ≤ 120 characters |
+| `contact` | Optional; ≤ 200 characters; default `""` |
+| `request` | Optional; ≤ 1000 characters; default `""` |
+| `receivedOn` | Optional date; defaults to today when creating, and stays as it was when updating |
+| `deadline` | Required date, on or after `receivedOn`: `400 Deadline must be on or after the received date` |
+| `tags` | As for items |
+
+- `CommissionExpenseInput` has the same fields and rules as `OnlineExpenseInput` (§4.3).
+- Deleting a commission keeps its sales and expenses: the sales lose their `commissionId`, and the expenses move to the unassigned list.
+
+### 4.5 Miscellaneous: `/api/miscellaneous`
+
+Groups for sales that don't belong to a market, the Online Shop or a commission, such as a clear-out sale. Only these sales may include one-time items that aren't in Inventory (§4).
+
+The endpoints match Commissions (§4.4), with `/api/miscellaneous` in place of `/api/commissions` and `{miscId}` in place of `{id}`: list (by name), get, create, replace, delete, bulk-delete, the group's expenses, and the unassigned expenses. Not found → `404 Miscellaneous record 1 not found`.
+
+```json
+// Miscellaneous: amounts in the account's currency
+{ "id": 1, "name": "Studio clear-out sale", "receivedOn": "2026-11-28", "tags": ["clear-out"], "salesCount": 1,
+  "expensesCents": 1000, "revenueCents": 3100, "profitCents": 2100, "currency": "CAD",
+  "createdAt": "2026-11-28T15:00:00Z", "updatedAt": "2026-11-28T15:00:00Z" }
+
+// MiscellaneousInput
+{ "name": "Studio clear-out sale", "receivedOn": "2026-11-28", "tags": ["clear-out"] }
+```
+
+- `name` is required (≤ 120 characters); `receivedOn` works as for commissions.
+- A group's expenses (`MiscExpense`) look like `CommissionExpense` with `miscId` in place of `commissionId`, and take the same input.
+- Deleting a group keeps its sales and expenses, as for commissions.
+
+### 4.6 Discounts & Charges: `/api/discounts`
+
+A library of discounts and charges that market and miscellaneous sales can apply by id (`discountIds`, §4).
+
+| Method | Path | Request body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/discounts` | — | `200` `Discount[]`, by kind, then name | — |
+| `GET` | `/api/discounts/applies-to` | — | `200` `string[]`: the item tags in use, for the "Applicable to" choice | — |
+| `GET` | `/api/discounts/{id}` | — | `200` `Discount` | `404 Discount 2 not found` |
+| `POST` | `/api/discounts` | `DiscountInput` | `201` `Discount` | `400` |
+| `PATCH` | `/api/discounts/{id}` | `DiscountInput`: **replaces** it | `200` `Discount` | `400`; `404` |
+| `DELETE` | `/api/discounts/{id}` | — | `204`; past sales keep their discount lines | `404` |
+| `POST` | `/api/discounts/bulk-delete` | `{ "ids": [1, 2] }` (1–100 ids) | `200` `{ "deleted": 2 }` | `400` |
+
+```json
+// Discount: buy 2 prints, get the 3rd free
+{ "id": 1, "name": "Buy 2 prints, get 1 free", "appliesTo": "prints", "kind": "PRESET", "isCharge": false,
+  "valueType": "PERCENT", "value": 100, "buyCount": 2, "getCount": 1, "tiers": [], "currency": "CAD",
+  "createdAt": "2026-11-01T15:00:00Z", "updatedAt": "2026-11-01T15:00:00Z" }
+
+// Discount: price breaks on cards
+{ "id": 2, "name": "Card bundle", "appliesTo": "cards", "kind": "PER_AMOUNT", "isCharge": false,
+  "valueType": null, "value": null, "buyCount": null, "getCount": null,
+  "tiers": [{ "count": 3, "priceCents": 1200 }, { "count": 5, "priceCents": 2000 }], "currency": "CAD", "…": "…" }
+
+// Discount: a 3% charge on the whole sale
+{ "id": 4, "name": "Card payment fee", "appliesTo": null, "kind": "SOLID", "isCharge": true,
+  "valueType": "PERCENT", "value": 3, "buyCount": null, "getCount": null, "tiers": [], "currency": "CAD", "…": "…" }
+```
+
+| `DiscountInput` field | Rules |
+| --- | --- |
+| `name` | Required; ≤ 80 characters |
+| `appliesTo` | Optional item tag (≤ 30 characters); blank or missing → every item |
+| `kind` | Required: `PRESET` (buy N, get M), `PER_AMOUNT` (price breaks) or `SOLID` (an amount or percentage) |
+| `isCharge` | Optional; `true` adds the amount instead of taking it off |
+| `valueType`, `value` | Required for `PRESET` and `SOLID`: `AMOUNT` (in `currency`, up to 2 decimals) or `PERCENT` (at most 100) |
+| `buyCount`, `getCount` | Required for `PRESET`; 1–1000 each |
+| `tiers` | Required for `PER_AMOUNT`: 1–20 `{ count, priceCents }`, each `count` different |
+| `currency` | Optional; defaults to the account's. Amounts are converted to the sale's currency when applied |
+
+- **How each kind works** on the eligible items (paid `ITEM` units with the `appliesTo` tag), dearest first: `SOLID` takes its amount or percentage off their total. `PRESET` goes through them in groups of `buyCount + getCount` and takes `value` off each of the `getCount` cheapest in a full group (`PERCENT` 100 makes them free). `PER_AMOUNT` repeatedly prices the largest bundle that fits at its tier price.
+- Renaming an item tag (§3) also renames it in `appliesTo`. Deleting a tag doesn't: its discounts keep the tag and apply again once an item has it.
+- Errors: `400 Enter how many to buy and how many to get`, `400 Choose amount or percentage and enter a value`, `400 A percentage can't be more than 100`, `400 Value can have at most 2 decimal places`, `400 Add at least one price break`, `400 Each price break needs a different count`.
 
 ## 5. Expenses: `/api/expenses`
 
@@ -451,7 +648,7 @@ source and display currencies, and line totals for the grouped expense views.
 
 | `ExpenseInput` field | Rules |
 | --- | --- |
-| `incurredAt` | Required; ISO-8601 timestamp with an offset |
+| `incurredAt` | Required; ISO-8601 timestamp with an offset, no more than a year from today (UTC), as a sale's `soldAt` |
 | `currency` | Optional on older clients; one of CAD, USD, EUR, GBP or AUD; defaults to the account currency |
 | `description` | Optional; ≤ 200 characters, trimmed; default `""`. Blank → the server writes it from the lines: `"Flower Print x 200, Shipping x 1"` (cut to 200 characters with `…`) |
 | `tags` | As for items; default `[]`. The form offers the business's expense tags (§5.1), but any tag is accepted |
@@ -468,9 +665,9 @@ source and display currencies, and line totals for the grouped expense views.
 - A restock line increases the item's stock and copies the item's current name into `itemName`; a plain-cost line's `itemName` is its `description`. Unlike sales, the cost is whatever the client sends, not the item's price.
 - An `itemId` that isn't one of yours → `400 Item 7 does not exist`, and nothing is saved.
 - `totalCents` (line and expense) is calculated by the server.
-- Editing or deleting an expense undoes its restocks first. If that stock has since been sold → `400 Can't undo the restock of "Flower Print": only 3 in stock, need to remove 10 (some may have already been sold)`, and nothing changes. Lines whose item was deleted are skipped.
+- Editing or deleting an expense undoes its restocks first. Only the net change has to be in stock: an edit that lowers a restock of 10 to 8 needs 2 unsold units, so the restock can still be edited after some of it sold. If the edit or delete would leave less than zero in stock → `400 Can't undo the restock of "Flower Print": only 3 in stock, need to remove 10 (some may have already been sold)`, and nothing changes. Lines whose item was deleted are skipped.
 - `bulk-delete` skips ids that don't exist or aren't yours; `deleted` counts only the expenses actually deleted. If any one of them can't be undone, none are deleted.
-- `month-breakdown`: this UTC month, or with `from` and `to` the period Expense Analytics' date filter chose (the same rules and 400s as `month-summary`, §4). `restockCents` sums lines with an item, `runningCents` lines without one (a restock whose item was deleted counts as running). `topRestockItems` lists up to 5 items, most spent first, ties by name. `previousTotalCents` is the spending in `[previousPeriodStart, periodStart)`: the whole of last month for this month (this month's is only so far), otherwise the same number of days just before the chosen period (Sep 1–Nov 30 compares with Jun 2–Aug 31). `largestExpense` is the period's costliest expense, each converted to the account's currency first (the later one, then the higher id, on a tie); `null` with no expenses.
+- `month-breakdown`: this UTC month, or with `from` and `to` the period Expense Analytics' date filter chose (the same rules and 400s as `month-summary`, §4). It counts costs from every page (see §6, "Expenses" in Analytics). `restockCents` sums lines with an item, `runningCents` everything else (a restock whose item was deleted counts as running). `topRestockItems` lists up to 5 items, most spent first, ties by name. `previousTotalCents` is the spending in `[previousPeriodStart, periodStart)`: the whole of last month for this month (this month's is only so far), otherwise the same number of days just before the chosen period (Sep 1–Nov 30 compares with Jun 2–Aug 31). `largestExpense` is the period's costliest expense from any page (a market's table fee and extra expenses are two; `id` is the record's id on its own page), each converted to the account's currency first (the later one, then the higher id, on a tie); `null` with no expenses.
 
 ### 5.1 Expense tags: `/api/expense-tags`
 
@@ -519,6 +716,8 @@ Errors (`400`): only one of `from`/`to` given, `from` after `to`, a period of 10
 | `ytd` | Year to date | One per month, labelled `Jan`, `Feb`, … |
 | `12months` (default) | The last 12 calendar months | One per month |
 
+Each fixed range ends with today, so records dated later (such as an upcoming market's fees) don't count yet.
+
 Revenue and expenses are grouped by each record's **first tag** (records without tags count as `"Untagged"`): the top 3 tags by value, with the rest combined as `"Other"`. Days and months are UTC.
 
 **A channel** (optional, with either of the above; the Analytics page no longer offers it): `channelId` counts only that channel's sales, in `totalRevenueCents`, `revenueSeries`, `salesByTag` and `revenueByChannel`. Expenses aren't recorded per channel, so `totalExpensesCents`, `expenseSeries` and `expensesByTag` still cover every expense, and `netProfitCents` is then that channel's revenue minus all expenses. Another business's channel matches no sales. `400` validation error for a `channelId` below 1.
@@ -555,7 +754,8 @@ Revenue and expenses are grouped by each record's **first tag** (records without
 
 - `granularity` is `"day"`, `"week"` (chosen periods only) or `"month"`.
 - `buckets` are `YYYY-MM` (monthly) or `YYYY-MM-DD` (daily, or a week's Monday), oldest first. Each series' `values` line up with `buckets`.
-- The totals cover the selected range or period, not all time. For a fixed range they also include records dated after it (as the demo); for a chosen period they don't. `netProfitCents` = `totalRevenueCents − totalExpensesCents`.
+- The totals cover the selected range (up to today) or period, not all time. `netProfitCents` = `totalRevenueCents − totalExpensesCents`.
+- **Expenses** in Analytics (here, `date-range`, `expense-trends`, `expense-tags`, and `/api/expenses/month-breakdown`) means every cost the business recorded, on any page: Expenses records, Online Shop, commission and miscellaneous expenses, and each market's table fee and extra expenses (not for a market with status `REJECTED` or going `NO`, since those aren't paid). A cost kept as a day (all but Expenses records) counts from that day's midnight UTC; a market's two costs fall on its start date. Each keeps its own tags, so a market's costs are grouped under the market's first tag.
 - A series appears only if it has at least one record in the range.
 - `revenueByChannel` has one entry per channel (by name) with revenue in the range or period, largest first, then by name. Channels aren't folded into `"Other"`, since a business has only a few.
 - `expensesByTag` does the same for expenses, by each expense's first tag (`"Untagged"` if none): every tag, largest first, then by name, not folded into `"Other"` like `expenseSeries`.
@@ -584,7 +784,7 @@ Current stock grouped by first tag. It's a snapshot, so `range` doesn't apply. T
 
 Each feeds one page's charts. Money is in the account's currency (sales and expenses keep the currency they were recorded in, so each subtotal is converted before it's added); days and months are UTC.
 
-**`GET /api/analytics/sales-trends`, optional `?from&to` and `?channelId` (repeatable)** (Sales Analytics): the period `from` to `to` (ISO dates, both included), bucketed by day, week or month exactly as the summary's chosen periods (`granularity`, `buckets`, `bucketLabels` as there). With neither, the last 12 calendar months by month. The same `400`s as the summary: only one of `from`/`to`, a backwards period, or one of 100 years or more. `channelId` counts only that channel's sales, in every field; repeat it (`?channelId=1&channelId=3`) for several channels' sales together. Another business's channel matches no sales. `revenueCents` and `saleCounts` line up with `buckets`; `channelSeries` is revenue over time by channel: the top 3 channels by revenue, then `"Other"` for the rest, each lined up with `buckets` (with `channelId`s, just those channels). `byWeekday` runs Monday to Sunday; `byChannel` lists every channel with revenue, largest first.
+**`GET /api/analytics/sales-trends`, optional `?from&to` and `?channelId` (repeatable)** (Sales Analytics): the period `from` to `to` (ISO dates, both included), bucketed by day, week or month exactly as the summary's chosen periods (`granularity`, `buckets`, `bucketLabels` as there). With neither, the last 12 calendar months up to today, by month. The same `400`s as the summary: only one of `from`/`to`, a backwards period, or one of 100 years or more. `channelId` counts only that channel's sales, in every field; repeat it (`?channelId=1&channelId=3`) for several channels' sales together. Another business's channel matches no sales. `revenueCents` and `saleCounts` line up with `buckets`; `channelSeries` is revenue over time by channel: the top 3 channels by revenue, then `"Other"` for the rest, each lined up with `buckets` (with `channelId`s, just those channels). `byWeekday` runs Monday to Sunday; `byChannel` lists every channel with revenue, largest first.
 
 ```json
 {

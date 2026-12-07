@@ -1,5 +1,6 @@
 package ca.jackofalltrades.commissions;
 
+import ca.jackofalltrades.common.api.AtMostAYearAhead;
 import ca.jackofalltrades.common.api.Tags;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -10,7 +11,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record CommissionExpenseInput(
-        @NotNull(message = "Required") LocalDate spentOn,
+        @NotNull(message = "Required") @AtMostAYearAhead LocalDate spentOn,
         @Size(max = 200, message = "Description must be at most 200 characters") String description,
         @Size(max = 60, message = "Category must be at most 60 characters") String category,
         @NotNull(message = "Required")

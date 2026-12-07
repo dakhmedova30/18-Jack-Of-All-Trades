@@ -13,11 +13,12 @@ import {
   renameExpenseTag,
 } from '../../api/expenseTags';
 import { Select } from '../../components/Select';
+import { listDiscounts } from '../../api/discounts';
 import { getErrorMessage } from '../../api/http';
 import { deleteItemTag, listItemTags, renameItemTag } from '../../api/items';
 import { useAuth } from '../../hooks/useAuth';
 import { MAX_ROWS_PER_PAGE, MIN_ROWS_PER_PAGE, usePreferences } from '../../hooks/usePreferences';
-import type { Channel, ExpenseTag, ItemTagCount } from '../../types';
+import type { Channel, Discount, ExpenseTag, ItemTagCount } from '../../types';
 import { DATE_FORMAT_LABELS, type DateFormat } from '../../utils/date';
 import { hasOnlyItemTagCharacters, ITEM_TAG_CHARACTERS_MESSAGE } from '../../utils/itemTags';
 import { ManagedList } from './ManagedList';
@@ -171,20 +172,31 @@ function ExpenseTags({
 
 /**
  * The tags used on inventory items. They exist only while an item has them, so there's no Add:
- * you create one by typing it on an item. Renaming changes it on every item; deleting removes it
- * from every item (the items stay).
+ * you create one by typing it on an item. Renaming changes it on every item and discount;
+ * deleting removes it from every item (the items stay), and the confirmation names the discounts
+ * that will stop applying.
  */
 function InventoryTags({
   tags,
+  discounts,
   reload,
   error,
 }: {
   tags: ItemTagCount[] | null;
+  /** Null until loaded (or if they failed to load); then the warning leaves discounts out. */
+  discounts: Discount[] | null;
   reload: () => Promise<void>;
   error: string | null;
 }) {
   const count = (name: string | number) => tags?.find((tag) => tag.name === name)?.itemCount ?? 0;
   const items = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
+  function discountWarning(name: string | number) {
+    const using = discounts?.filter((discount) => discount.appliesTo === name).length ?? 0;
+    if (using === 0) return '';
+    const subject =
+      using === 1 ? '1 discount or charge uses it' : `${using} discounts or charges use it`;
+    return ` ${subject} and won't apply until an item has the tag again.`;
+  }
   return (
     <ManagedList
       noun="inventory tag"
@@ -192,11 +204,13 @@ function InventoryTags({
         tags?.map((tag) => ({ id: tag.name, name: tag.name, detail: items(tag.itemCount) })) ?? null
       }
       loadError={error}
-      deleteWarning={(entry) => `Removes it from ${items(count(entry.id))}. The items stay.`}
+      deleteWarning={(entry) =>
+        `Removes it from ${items(count(entry.id))}. The items stay.${discountWarning(entry.id)}`
+      }
       validateName={(name) => (hasOnlyItemTagCharacters(name) ? null : ITEM_TAG_CHARACTERS_MESSAGE)}
       onRename={async (id, name) => {
         await renameItemTag(String(id), name);
-        await reload(); // renaming onto an existing tag merges two, so refetch the counts
+        await reload(); // renaming onto an existing tag merges two, and renames it on discounts
       }}
       onDelete={async (id) => {
         await deleteItemTag(String(id));
@@ -323,6 +337,11 @@ function RowsPerPage() {
   );
 }
 
+/** The discounts, only for the tag delete warning, so a failure just leaves them out of it. */
+function discountsOrNull(): Promise<Discount[] | null> {
+  return listDiscounts().catch(() => null);
+}
+
 export function PreferencesTab() {
   const { preferences, update } = usePreferences();
   const [channels, setChannels] = useState<Channel[] | null>(null);
@@ -331,8 +350,10 @@ export function PreferencesTab() {
   const [tagsError, setTagsError] = useState<string | null>(null);
   const [itemTags, setItemTags] = useState<ItemTagCount[] | null>(null);
   const [itemTagsError, setItemTagsError] = useState<string | null>(null);
+  const [discounts, setDiscounts] = useState<Discount[] | null>(null);
 
   async function reloadItemTags() {
+    void discountsOrNull().then(setDiscounts);
     try {
       setItemTags(await listItemTags());
     } catch (error) {
@@ -344,6 +365,7 @@ export function PreferencesTab() {
     listItemTags()
       .then(setItemTags)
       .catch((error: unknown) => setItemTagsError(getErrorMessage(error)));
+    void discountsOrNull().then(setDiscounts);
     listChannels()
       .then(setChannels)
       .catch((error: unknown) => setChannelsError(getErrorMessage(error)));
@@ -369,10 +391,16 @@ export function PreferencesTab() {
 
       <h3 className="settings-section">Inventory tags</h3>
       <p className="muted">
-        The tags on your inventory items. Rename one to change it on every item, or delete one to
-        remove it from every item. New tags are created by typing them on an item.
+        The tags on your inventory items. Rename one to change it on every item and on the discounts
+        for it, or delete one to remove it from every item. New tags are created by typing them on
+        an item.
       </p>
-      <InventoryTags tags={itemTags} reload={reloadItemTags} error={itemTagsError} />
+      <InventoryTags
+        tags={itemTags}
+        discounts={discounts}
+        reload={reloadItemTags}
+        error={itemTagsError}
+      />
 
       <h3 className="settings-section">Low stock</h3>
       <LowStockThreshold />

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { listChannels } from '../../api/channels';
 import { listDiscounts } from '../../api/discounts';
 import { getErrorMessage } from '../../api/http';
-import { listItems } from '../../api/items';
+import { listItemTags, listItems } from '../../api/items';
 import { FormRow } from '../../components/FormRow';
 import { Modal } from '../../components/Modal';
 import { Select } from '../../components/Select';
@@ -15,7 +15,12 @@ import {
   type Sale,
   type SaleInput,
 } from '../../types';
-import { dateInputValueToIso, isoToDateInputValue } from '../../utils/date';
+import {
+  dateInputValueToIso,
+  isoToDateInputValue,
+  latestRecordDate,
+  recordDateError,
+} from '../../utils/date';
 import {
   centsToInputValue,
   formatCents,
@@ -129,6 +134,8 @@ export function MarketSaleFormModal({
   const isEditing = sale !== undefined;
   const [items, setItems] = useState<Item[] | null>(null);
   const [discounts, setDiscounts] = useState<Discount[]>([]);
+  // Every tag some item has (null until loaded), to flag discounts whose tag no item has left.
+  const [itemTags, setItemTags] = useState<Set<string> | null>(null);
   const [inPersonChannelId, setInPersonChannelId] = useState<number | null>(
     sale?.channel?.id ?? null,
   );
@@ -146,6 +153,14 @@ export function MarketSaleFormModal({
       new Set(
         (sale?.items ?? []).flatMap((line) => (line.discountId === null ? [] : [line.discountId])),
       ),
+  );
+  // Lines whose discount was deleted from the library: they can't be recalculated, so the
+  // server keeps them at their saved amount while they stay ticked.
+  const deletedDiscountLines = (sale?.items ?? []).filter(
+    (line) => (line.kind === 'DISCOUNT' || line.kind === 'CHARGE') && line.discountId === null,
+  );
+  const [keptAdjustmentIds, setKeptAdjustmentIds] = useState<Set<number>>(
+    () => new Set(deletedDiscountLines.map((line) => line.id)),
   );
   const [tip, setTip] = useState(() => {
     const tipLine = sale?.items.find((line) => line.kind === 'TIP');
@@ -165,6 +180,10 @@ export function MarketSaleFormModal({
     listDiscounts()
       .then(setDiscounts)
       .catch((error: unknown) => setLoadError(getErrorMessage(error)));
+    // Only for the note on a discount whose tag is gone; without it the form still works.
+    listItemTags()
+      .then((tags) => setItemTags(new Set(tags.map((tag) => tag.name))))
+      .catch(() => setItemTags(null));
     if (sale?.channel) return;
     listChannels()
       .then((channels) => {
@@ -201,16 +220,6 @@ export function MarketSaleFormModal({
       tags: item?.tags ?? [],
     }));
   });
-  const discountEstimate = [...discountIds].reduce((total, discountId) => {
-    const discount = discounts.find((entry) => entry.id === discountId);
-    if (!discount) return total;
-    const eligible = linePrices
-      .filter((line) => discount.appliesTo === null || line.tags.includes(discount.appliesTo))
-      .map((line) => line.price);
-    const amount = estimateDiscount(discount, eligible);
-    return total + (discount.isCharge ? amount : -amount);
-  }, 0);
-  const parsedTip = tip.trim() ? (parseDollarsToCents(tip) ?? 0) : 0;
   const estimatedGross = lines.reduce((sum, line) => {
     if (line.isFree || line.isTrade) return sum;
     const quantity = Number(line.quantity);
@@ -225,7 +234,33 @@ export function MarketSaleFormModal({
       ? sum
       : sum + unitPrice * quantity;
   }, 0);
-  const totalEstimate = estimatedGross + discountEstimate + parsedTip;
+  // As the server applies them: kept lines first, then the library's. Discounts together can't
+  // take more than the paid items' total; charges count in full.
+  const keptLines = deletedDiscountLines.filter((line) => keptAdjustmentIds.has(line.id));
+  const adjustments = [
+    ...keptLines.map((line) => ({
+      amount: Math.abs(line.unitPriceCents),
+      isCharge: line.kind === 'CHARGE',
+    })),
+    ...[...discountIds].flatMap((discountId) => {
+      const discount = discounts.find((entry) => entry.id === discountId);
+      if (!discount) return [];
+      const eligible = linePrices
+        .filter((line) => discount.appliesTo === null || line.tags.includes(discount.appliesTo))
+        .map((line) => line.price);
+      return [{ amount: estimateDiscount(discount, eligible), isCharge: discount.isCharge }];
+    }),
+  ];
+  const adjustmentEstimate = adjustments.reduce(
+    ({ total, room }, { amount, isCharge }) => {
+      if (isCharge) return { total: total + amount, room };
+      const taken = Math.min(amount, room);
+      return { total: total - taken, room: room - taken };
+    },
+    { total: 0, room: estimatedGross },
+  ).total;
+  const parsedTip = tip.trim() ? (parseDollarsToCents(tip) ?? 0) : 0;
+  const totalEstimate = estimatedGross + adjustmentEstimate + parsedTip;
   const needsCurrencyEstimate =
     lines.some((line) => {
       const item = itemById.get(Number(line.itemId));
@@ -234,7 +269,8 @@ export function MarketSaleFormModal({
     [...discountIds].some((id) => {
       const discount = discounts.find((entry) => entry.id === id);
       return discount !== undefined && discount.currency !== currency;
-    });
+    }) ||
+    (keptLines.length > 0 && sale?.originalCurrency !== currency);
   const hasLargeQuantity = lines.some((line) => Number(line.quantity) > 1000);
 
   function updateLine(key: string, changes: Partial<LineState>) {
@@ -256,8 +292,9 @@ export function MarketSaleFormModal({
   }
 
   function validate(): SaleInput | null {
-    const soldAt = dateInputValueToIso(date);
-    setDateError(soldAt ? null : 'Pick a date');
+    const dateProblem = recordDateError(date);
+    const soldAt = dateProblem ? null : dateInputValueToIso(date);
+    setDateError(dateProblem);
 
     let tipCents: number | null = null;
     if (tip.trim() !== '') {
@@ -319,6 +356,7 @@ export function MarketSaleFormModal({
       currency,
       tipCents,
       discountIds: [...discountIds],
+      keptAdjustmentIds: [...keptAdjustmentIds],
     };
   }
 
@@ -373,6 +411,7 @@ export function MarketSaleFormModal({
           <input
             id="market-sale-date"
             type="date"
+            max={latestRecordDate()}
             value={date}
             aria-invalid={dateError ? true : undefined}
             aria-describedby={dateError ? 'market-sale-date-error' : undefined}
@@ -484,7 +523,7 @@ export function MarketSaleFormModal({
                       updateLine(line.key, { isFree: event.target.checked, isTrade: false })
                     }
                   />
-                  Free?
+                  <span className="visually-hidden">Item {index + 1}</span> Free?
                 </label>
                 <label className="item-form__check">
                   <input
@@ -494,7 +533,7 @@ export function MarketSaleFormModal({
                       updateLine(line.key, { isTrade: event.target.checked, isFree: false })
                     }
                   />
-                  Trade?
+                  <span className="visually-hidden">Item {index + 1}</span> Trade?
                 </label>
                 <button
                   type="button"
@@ -534,7 +573,27 @@ export function MarketSaleFormModal({
           hint="The estimate below updates with your selections; saved totals use server currency conversion."
         >
           <div id="market-sale-discounts">
-            {discounts.length === 0 && <span className="muted">None in your library yet</span>}
+            {discounts.length === 0 && deletedDiscountLines.length === 0 && (
+              <span className="muted">None in your library yet</span>
+            )}
+            {deletedDiscountLines.map((line) => (
+              <label key={`kept-${line.id}`} className="item-form__check">
+                <input
+                  type="checkbox"
+                  checked={keptAdjustmentIds.has(line.id)}
+                  onChange={(event) => {
+                    setDirty(true);
+                    setKeptAdjustmentIds((current) => {
+                      const next = new Set(current);
+                      if (event.target.checked) next.add(line.id);
+                      else next.delete(line.id);
+                      return next;
+                    });
+                  }}
+                />
+                {`${line.itemName} (${formatCents(line.unitPriceCents, sale?.originalCurrency)}, deleted from your library)`}
+              </label>
+            ))}
             {discounts.map((discount) => (
               <label key={discount.id} className="item-form__check">
                 <input
@@ -552,6 +611,11 @@ export function MarketSaleFormModal({
                 />
                 {discount.name}
                 {discount.isCharge ? ' (charge)' : ''}
+                {discount.appliesTo !== null && itemTags && !itemTags.has(discount.appliesTo) && (
+                  <span className="muted">
+                    {` (won't apply: no item has the tag “${discount.appliesTo}”)`}
+                  </span>
+                )}
               </label>
             ))}
           </div>

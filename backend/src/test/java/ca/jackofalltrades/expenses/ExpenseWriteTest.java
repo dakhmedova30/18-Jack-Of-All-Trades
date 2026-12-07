@@ -329,20 +329,44 @@ class ExpenseWriteTest extends PostgresTestBase {
     }
 
     @Test
-    void replaceIsRejectedWhenTheRestockWasAlreadySold() throws Exception {
+    void replaceWorksAfterSomeOfTheRestockWasSold() throws Exception {
         Cookie cookie = registerAndLogin();
         int business = businessId(cookie);
         int print = insertItem(business, "Print", 0);
         int expenseId = recordedId(record(cookie, input(restock(print, 10, 50))));
         sell(print, 7);
 
-        replace(cookie, expenseId, input(restock(print, 20, 50)))
+        replace(cookie, expenseId, input(restock(print, 10, 60))).andExpect(status().isOk());
+        assertThat(stock(print)).isEqualTo(3);
+
+        replace(cookie, expenseId, input(restock(print, 7, 60)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].quantity").value(7));
+        assertThat(stock(print)).isEqualTo(0);
+    }
+
+    @Test
+    void replaceIsRejectedWhenItWouldTakeBackSoldUnits() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        int print = insertItem(business, "Print", 0);
+        int keychain = insertItem(business, "Keychain", 0);
+        int expenseId = recordedId(record(cookie, input(restock(print, 10, 50))));
+        sell(print, 7);
+
+        replace(cookie, expenseId, input(restock(print, 6, 50)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("Can't undo the restock of \"Print\": only 3 in stock, "
+                        + "need to remove 4 (some may have already been sold)"));
+        replace(cookie, expenseId, input(restock(keychain, 10, 50)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.message").value("Can't undo the restock of \"Print\": only 3 in stock, "
                         + "need to remove 10 (some may have already been sold)"));
 
         assertThat(stock(print)).isEqualTo(3);
+        assertThat(stock(keychain)).isEqualTo(0);
         mockMvc.perform(get("/api/expenses/" + expenseId).cookie(cookie))
+                .andExpect(jsonPath("$.items[0].itemId").value(print))
                 .andExpect(jsonPath("$.items[0].quantity").value(10));
     }
 
@@ -498,6 +522,25 @@ class ExpenseWriteTest extends PostgresTestBase {
                 .andExpect(status().isBadRequest());
 
         assertThat(stock(keychain)).isEqualTo(5);
+        assertThat(expenseCount(business)).isEqualTo(2);
+    }
+
+    @Test
+    void bulkDeleteChecksTheStockOfAllSelectedRestocksTogether() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        int print = insertItem(business, "Print", 0);
+        int first = recordedId(record(cookie, input(restock(print, 5, 10))));
+        int second = recordedId(record(cookie, input(restock(print, 5, 10))));
+        sell(print, 4);
+
+        mockMvc.perform(post("/api/expenses/bulk-delete").cookie(cookie).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\": [%d, %d]}".formatted(first, second)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("Can't undo the restock of \"Print\": only 6 in stock, "
+                        + "need to remove 10 (some may have already been sold)"));
+
+        assertThat(stock(print)).isEqualTo(6);
         assertThat(expenseCount(business)).isEqualTo(2);
     }
 

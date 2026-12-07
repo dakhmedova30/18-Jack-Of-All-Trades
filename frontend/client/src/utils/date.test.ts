@@ -5,6 +5,8 @@ import {
   formatDate,
   formatDateRangeText,
   isoToDateInputValue,
+  latestRecordDate,
+  recordDateError,
 } from './date';
 
 describe('date utilities', () => {
@@ -42,5 +44,16 @@ describe('date utilities', () => {
     expect(formatDateRangeText('2026-10-05', '2026-10-05')).toBe('Oct 5, 2026');
     expect(formatDateRangeText('2026-09-01', '2026-11-30', 'iso')).toBe('2026-09-01 – 2026-11-30');
     expect(formatDateRangeText('2026-09-01', '2026-11-30', 'dmy')).toBe('01/09/2026 – 30/11/2026');
+  });
+
+  it('allows sale and expense dates up to a year from today (UTC)', () => {
+    const now = new Date('2026-12-07T20:00:00Z');
+    expect(latestRecordDate(now)).toBe('2027-12-07');
+    expect(latestRecordDate(new Date('2028-02-29T12:00:00Z'))).toBe('2029-02-28');
+    expect(recordDateError('2027-12-07', now)).toBeNull();
+    expect(recordDateError('2026-01-01', now)).toBeNull();
+    expect(recordDateError('2027-12-08', now)).toBe('Pick a date no more than a year from today');
+    expect(recordDateError('', now)).toBe('Pick a date');
+    expect(recordDateError('2026-02-30', now)).toBe('Pick a date');
   });
 });

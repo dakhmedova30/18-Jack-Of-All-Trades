@@ -917,6 +917,12 @@ code {
   overscroll-behavior: contain;
 }
 
+/* Popups close by getting the hidden attribute; keep a popup's own display (e.g. flex)
+   from showing it anyway. */
+.anchored-popup[hidden] {
+  display: none;
+}
+
 /* The passage being read aloud, outlined like keyboard focus. The bottom scroll margin
    keeps it clear of the fixed reader bar when it's scrolled into view. */
 .speech-reader-highlight {
@@ -3664,9 +3670,10 @@ code {
   gap: 0.5rem;
 }
 
-/* A field's error message takes its own line under the input instead of
+/* A field's error message or hint takes its own line under the input instead of
    squeezing the input beside it. */
-.settings-row__body > .field-error {
+.settings-row__body > .field-error,
+.settings-row__body > .settings-row__hint {
   flex-basis: 100%;
 }
 

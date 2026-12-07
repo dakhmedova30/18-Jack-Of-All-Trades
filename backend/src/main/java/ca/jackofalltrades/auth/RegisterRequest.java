@@ -3,6 +3,7 @@ package ca.jackofalltrades.auth;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.Locale;
 
@@ -23,6 +24,7 @@ public record RegisterRequest(
         @NotNull(message = "Password must be at least 8 characters")
         @Size(min = 8, message = "Password must be at least 8 characters")
         @Size(max = 200, message = "Password must be at most 200 characters")
+        @Pattern(regexp = "(?s).*\\S.*", message = "Password can't be only spaces")
         String password) {
 
     public RegisterRequest {

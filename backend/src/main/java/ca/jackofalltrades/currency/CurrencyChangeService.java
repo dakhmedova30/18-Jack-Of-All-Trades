@@ -10,6 +10,7 @@ import ca.jackofalltrades.items.ItemRepository;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,9 +56,11 @@ public class CurrencyChangeService {
                 .limit(3)
                 .map(item -> {
                     BigDecimal before = BigDecimal.valueOf(item.getUnitPriceCents(), 2);
-                    return new CurrencyPreview.PriceSample(
-                            item.getId(), item.getName(), before,
-                            convertPrices ? rates.convert(before, source, target, rate.lookup()) : before);
+                    BigDecimal after = !convertPrices ? before
+                            : item.priceBeforeConversionFrom(target)
+                                    .map(cents -> BigDecimal.valueOf(cents, 2))
+                                    .orElseGet(() -> rates.convert(before, source, target, rate.lookup()));
+                    return new CurrencyPreview.PriceSample(item.getId(), item.getName(), before, after);
                 })
                 .toList();
         return new CurrencyPreview(
@@ -96,6 +99,11 @@ public class CurrencyChangeService {
                     : rates.rateWithDate(source, target);
             for (Item item : products) {
                 if (source.equals(target)) {
+                    continue;
+                }
+                Optional<Integer> restored = item.priceBeforeConversionFrom(target);
+                if (restored.isPresent()) {
+                    item.convertPrice(restored.get(), target);
                     continue;
                 }
                 BigDecimal before = BigDecimal.valueOf(item.getUnitPriceCents(), 2);

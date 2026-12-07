@@ -92,7 +92,8 @@ export function AnalyticsFilters({
 
 /**
  * A button that opens a menu of checkboxes, with a tick-all box first (half-ticked when only some
- * are). Choosing an option, Escape, a click outside it, or tabbing away closes the menu.
+ * are). Ticking boxes leaves the menu open, so several can be chosen in one go; the button again, a
+ * click outside it, Escape, or tabbing away closes it.
  */
 function ChoiceFilter({
   heading,
@@ -177,7 +178,6 @@ function ChoiceFilter({
           id="analytics-filter-choice-popup"
           align="start"
           matchTriggerWidth
-          closeOnSelection
         >
           <fieldset id="analytics-filter-choice-menu" className="choice-menu__menu">
             <legend className="visually-hidden">{label}</legend>

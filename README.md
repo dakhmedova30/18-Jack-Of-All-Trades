@@ -372,9 +372,9 @@ An expense is the same shape, but each line is `{ itemId?, description?, quantit
 and must give exactly one of `itemId` or `description`: an `itemId` line restocks
 that item (adds `quantity` to its stock, using the unit cost you paid, not the
 item's sale price); a `description` line (e.g. `"Rent"`) is a free-text cost with
-no stock effect. Editing or deleting an expense undoes its restock first, so if
-the restocked stock has since been sold below that amount, the edit/delete is
-rejected with a 400 rather than letting stock go negative.
+no stock effect. Editing or deleting an expense undoes its restock first, and only
+the net change has to be in stock: if the edit/delete would leave an item with
+less than zero in stock (its restocked units were sold), it is rejected with a 400.
 
 Analytics groups sales and expenses by each record's first tag (top 3 by value;
 the rest fold into "Other"). `range` is one of `week` (last 7 days), `month`
