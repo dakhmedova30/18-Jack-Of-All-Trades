@@ -52,14 +52,14 @@ class AnalyticsWindowTest {
     }
 
     @Test
-    void twelveMonthsEndsThisMonthAndCrossesTheYear() {
+    void twelveMonthsEndsTodayAndCrossesTheYear() {
         AnalyticsWindow window = AnalyticsWindow.forRange("12months", FRI_OCT_23);
 
         assertThat(window.buckets()).hasSize(12);
         assertThat(window.buckets().getFirst()).isEqualTo(
                 new Bucket("2025-11", "Nov", Instant.parse("2025-11-01T00:00:00Z")));
         assertThat(window.buckets().getLast().key()).isEqualTo("2026-10");
-        assertThat(window.end()).isNull();
+        assertThat(window.end()).isEqualTo(Instant.parse("2026-10-24T00:00:00Z"));
     }
 
     @Test
