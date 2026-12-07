@@ -15,7 +15,12 @@ import {
   type Sale,
   type SaleInput,
 } from '../../types';
-import { dateInputValueToIso, isoToDateInputValue } from '../../utils/date';
+import {
+  dateInputValueToIso,
+  isoToDateInputValue,
+  latestRecordDate,
+  recordDateError,
+} from '../../utils/date';
 import {
   centsToInputValue,
   formatCents,
@@ -262,8 +267,9 @@ export function MarketSaleFormModal({
   }
 
   function validate(): SaleInput | null {
-    const soldAt = dateInputValueToIso(date);
-    setDateError(soldAt ? null : 'Pick a date');
+    const dateProblem = recordDateError(date);
+    const soldAt = dateProblem ? null : dateInputValueToIso(date);
+    setDateError(dateProblem);
 
     let tipCents: number | null = null;
     if (tip.trim() !== '') {
@@ -379,6 +385,7 @@ export function MarketSaleFormModal({
           <input
             id="market-sale-date"
             type="date"
+            max={latestRecordDate()}
             value={date}
             aria-invalid={dateError ? true : undefined}
             aria-describedby={dateError ? 'market-sale-date-error' : undefined}
@@ -490,7 +497,7 @@ export function MarketSaleFormModal({
                       updateLine(line.key, { isFree: event.target.checked, isTrade: false })
                     }
                   />
-                  Free?
+                  <span className="visually-hidden">Item {index + 1}</span> Free?
                 </label>
                 <label className="item-form__check">
                   <input
@@ -500,7 +507,7 @@ export function MarketSaleFormModal({
                       updateLine(line.key, { isTrade: event.target.checked, isFree: false })
                     }
                   />
-                  Trade?
+                  <span className="visually-hidden">Item {index + 1}</span> Trade?
                 </label>
                 <button
                   type="button"

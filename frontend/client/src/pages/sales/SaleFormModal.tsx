@@ -9,7 +9,12 @@ import { PlusIcon, TrashIcon } from '../../components/icons';
 import { DescriptionRow } from '../../components/DescriptionRow';
 import { Select } from '../../components/Select';
 import { SelectWithAddRow } from '../../components/SelectWithAddRow';
-import { dateInputValueToIso, isoToDateInputValue } from '../../utils/date';
+import {
+  dateInputValueToIso,
+  isoToDateInputValue,
+  latestRecordDate,
+  recordDateError,
+} from '../../utils/date';
 import { describeLines } from '../../utils/describeLines';
 import { formatCents } from '../../utils/money';
 import type { Channel, Item, Sale, SaleInput } from '../../types';
@@ -163,8 +168,9 @@ export function SaleFormModal({ sale, onCancel, onSubmit }: SaleFormModalProps) 
   );
 
   function validate(): SaleInput | null {
-    const soldAt = dateInputValueToIso(date);
-    setDateError(soldAt ? null : 'Pick a date');
+    const dateProblem = recordDateError(date);
+    const soldAt = dateProblem ? null : dateInputValueToIso(date);
+    setDateError(dateProblem);
     setChannelError(channelId ? null : 'Pick a channel');
 
     const errors: Record<string, string> = {};
@@ -354,6 +360,7 @@ export function SaleFormModal({ sale, onCancel, onSubmit }: SaleFormModalProps) 
             <input
               id="sale-date"
               type="date"
+              max={latestRecordDate()}
               value={date}
               onChange={(event) => {
                 setHasUnsavedInput(true);

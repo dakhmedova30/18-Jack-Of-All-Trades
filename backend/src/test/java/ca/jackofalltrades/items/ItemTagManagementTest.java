@@ -210,4 +210,13 @@ class ItemTagManagementTest extends PostgresTestBase {
         mockMvc.perform(get("/api/items/tags").cookie(theirs))
                 .andExpect(jsonPath("$[*].name", contains("home")));
     }
+
+    @Test
+    void aMissingQueryParameterIsABadRequest() throws Exception {
+        Cookie cookie = registerAndLogin();
+
+        mockMvc.perform(delete("/api/items/tags").cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("Missing required parameter 'name'"));
+    }
 }

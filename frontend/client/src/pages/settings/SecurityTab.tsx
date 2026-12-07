@@ -28,6 +28,7 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
     if (next.length < MIN_PASSWORD) {
       return setError(`New password must be at least ${MIN_PASSWORD} characters`);
     }
+    if (!next.trim()) return setError("New password can't be only spaces");
     if (next !== confirm) return setError("The new passwords don't match");
     setSaving(true);
     setError(null);

@@ -1,6 +1,8 @@
 package ca.jackofalltrades.markets;
 
+import ca.jackofalltrades.common.api.BadRequestException;
 import ca.jackofalltrades.common.api.NotFoundException;
+import ca.jackofalltrades.common.api.WebAddresses;
 import ca.jackofalltrades.common.security.CurrentBusiness;
 import ca.jackofalltrades.currency.CurrencyTotals;
 import ca.jackofalltrades.sales.SaleService;
@@ -136,7 +138,14 @@ public class MarketService {
         }
     }
 
+    /**
+     * The market's columns for an insert or update, after the checks the fields can't do alone:
+     * the end date isn't before the start, and the website is an http or https address.
+     */
     private Map<String, Object> columns(MarketInput input) {
+        if (input.endDate().isBefore(input.startDate())) {
+            throw new BadRequestException("End date can't be before the start date");
+        }
         Map<String, Object> params = new HashMap<>();
         params.put("b", currentBusiness.id());
         params.put("name", input.name());
@@ -146,7 +155,7 @@ public class MarketService {
         params.put("tableFee", input.tableFeeCents());
         params.put("extra", input.extraExpensesCents());
         params.put("currency", input.currency());
-        params.put("website", input.website());
+        params.put("website", input.website() == null ? null : WebAddresses.normalize(input.website(), "Website"));
         params.put("status", input.status());
         params.put("going", input.going());
         params.put("tags", input.tags().toArray(new String[0]));

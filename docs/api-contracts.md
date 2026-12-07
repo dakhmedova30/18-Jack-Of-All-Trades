@@ -47,7 +47,7 @@ Every error response has this shape:
 
 | Status | When |
 | --- | --- |
-| `400` | Invalid input, malformed JSON, not enough stock, referenced item doesn't exist, email already registered |
+| `400` | Invalid input, malformed JSON, a missing required query parameter (`Missing required parameter 'name'`), not enough stock, referenced item doesn't exist, email already registered |
 | `401` | Not logged in, or incorrect email or password |
 | `404` | Resource or route not found (including another business's id) |
 | `409` | A channel (§4.1) or expense tag (§5.1) with that name already exists |
@@ -76,7 +76,7 @@ One account is one business. Login sets a `jack_session` cookie that the browser
 | `PUT` | `/api/auth/me/logo` | the raw image bytes, same rules as the avatar | `200` `Business` | `400`, `401` |
 | `DELETE` | `/api/auth/me/logo` | — | `200` `Business` | `401` |
 | `DELETE` | `/api/auth/me` | `DeleteAccountInput` | `204`; the business and all its data are deleted, every session ends | `400` `Incorrect password`, `401` |
-| `PUT` | `/api/auth/me/password` | `ChangePasswordInput` | `204`; every other device is logged out | `400` (`Incorrect password`, too short, same as current), `401` |
+| `PUT` | `/api/auth/me/password` | `ChangePasswordInput` | `204`; every other device is logged out | `400` (`Incorrect password`, too short, only spaces, same as current), `401` |
 | `GET` | `/api/auth/sessions` | — | `200` `Session[]`, most recently active first | `401` |
 | `POST` | `/api/auth/sessions/logout-others` | — | `204`; every session but this one ends | `401` |
 | `GET` | `/api/auth/login-activity?limit` | — | `200` `LoginEvent[]`, newest first (`limit` 1 to 50, default 10; the newest 50 are kept) | `401` |
@@ -155,7 +155,7 @@ One account is one business. Login sets a `jack_session` cookie that the browser
 | --- | --- |
 | `name` | Business name; required; 1–120 characters, trimmed |
 | `email` | Required; valid address; ≤ 255 characters; trimmed and lowercased |
-| `password` | Register: 8–200 characters. Login: 1–200 characters |
+| `password` | Register: 8–200 characters, not only spaces (`Password can't be only spaces`). Login: 1–200 characters |
 
 **New businesses** start with four channels (§4.1): `In person`, `Online`, `Commission`, `Misc`; and five expense tags (§5.1): `supplier`, `supplies`, `rent`, `utilities`, `market`.
 
@@ -366,7 +366,7 @@ were recorded in different currencies.
 
 | `SaleInput` field | Rules |
 | --- | --- |
-| `soldAt` | Required; ISO-8601 timestamp with an offset |
+| `soldAt` | Required; ISO-8601 timestamp with an offset, no more than a year from today (UTC): `Date can't be more than a year from today` |
 | `channelId` | Required; one of your channels (§4.1) |
 | `description` | Optional; ≤ 200 characters, trimmed; default `""`. Blank → the server writes it from the lines: `"Flower Print x 2, Flower Keychain x 1"` (cut to 200 characters with `…`) |
 | `tags` | As for items; default `[]` |
@@ -430,7 +430,7 @@ Markets the business applied to or attended. A market's sales are ordinary sales
 ```json
 // Market: every amount in the market's own currency
 {
-  "id": 3, "name": "Spring Craft Fair", "startDate": "2026-11-17", "endDate": "2026-11-17",
+  "id": 3, "name": "Community Craft Fair", "startDate": "2026-11-17", "endDate": "2026-11-17",
   "location": "Community Centre, Toronto", "tableFeeCents": 6000, "extraExpensesCents": 1500,
   "currency": "CAD", "website": null, "status": "ACCEPTED", "going": "YES", "tags": ["craft fair"],
   "expensesCents": 7500, "revenueCents": 9200, "tipsCents": 500, "salesCount": 3, "profitCents": 1700,
@@ -441,11 +441,11 @@ Markets the business applied to or attended. A market's sales are ordinary sales
 | `MarketInput` field | Rules |
 | --- | --- |
 | `name` | Required; ≤ 120 characters, trimmed |
-| `startDate`, `endDate` | Required dates (`2026-11-17`); `endDate` on or after `startDate` |
+| `startDate`, `endDate` | Required dates (`2026-11-17`); `endDate` on or after `startDate`, else `400 End date can't be before the start date` |
 | `location` | Optional; ≤ 200 characters; default `""` |
 | `tableFeeCents`, `extraExpensesCents` | Required; 0–999,999,999 |
 | `currency` | Required; `CAD`, `USD`, `EUR`, `GBP` or `AUD` |
-| `website` | Optional; ≤ 300 characters; blank → `null` |
+| `website` | Optional; ≤ 300 characters; blank → `null`. An http or https address (`fair.example.com` is saved as `https://fair.example.com`); anything else → `400 Enter a valid web address for website` |
 | `status` | Required; `PENDING`, `ACCEPTED`, `WAITLISTED` or `REJECTED` (the application) |
 | `going` | Required; `PENDING`, `YES` or `NO` |
 | `tags` | As for items |
@@ -478,7 +478,7 @@ The shop's sales are ordinary sales on the channel chosen as the Online Shop cha
 { "spentOn": "2026-11-17", "description": "Shipping supplies", "category": "shipping", "amountCents": 2250, "currency": "CAD", "tags": [] }
 ```
 
-- `OnlineExpenseInput`: `spentOn` (date) and `amountCents` (0–999,999,999) and `currency` are required; `description` ≤ 200 and `category` ≤ 60 characters, default `""`; `tags` as for items.
+- `OnlineExpenseInput`: `spentOn` (date, no more than a year from today, as a sale's `soldAt`) and `amountCents` (0–999,999,999) and `currency` are required; `description` ≤ 200 and `category` ≤ 60 characters, default `""`; `tags` as for items.
 - Deleting a month deletes that month's online sales (putting their stock back) and online expenses. Months are UTC calendar months.
 
 ### 4.4 Commissions: `/api/commissions`
@@ -646,7 +646,7 @@ source and display currencies, and line totals for the grouped expense views.
 
 | `ExpenseInput` field | Rules |
 | --- | --- |
-| `incurredAt` | Required; ISO-8601 timestamp with an offset |
+| `incurredAt` | Required; ISO-8601 timestamp with an offset, no more than a year from today (UTC), as a sale's `soldAt` |
 | `currency` | Optional on older clients; one of CAD, USD, EUR, GBP or AUD; defaults to the account currency |
 | `description` | Optional; ≤ 200 characters, trimmed; default `""`. Blank → the server writes it from the lines: `"Flower Print x 200, Shipping x 1"` (cut to 200 characters with `…`) |
 | `tags` | As for items; default `[]`. The form offers the business's expense tags (§5.1), but any tag is accepted |

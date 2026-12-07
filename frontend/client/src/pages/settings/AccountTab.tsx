@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { getErrorMessage } from '../../api/http';
 import { Select } from '../../components/Select';
 import { useAuth } from '../../hooks/useAuth';
@@ -191,18 +191,23 @@ function SelectRow({
   options,
   onChange,
   allowEmpty = false,
+  hint,
 }: {
   label: string;
   value: string;
   options: string[];
   onChange: (value: string) => void;
   allowEmpty?: boolean;
+  /** A line under the field, read out with it. */
+  hint?: string;
 }) {
+  const hintId = useId();
   return (
     <SettingsRow label={label}>
       <Select
         className="settings-row__input"
         aria-label={label}
+        aria-describedby={hint ? hintId : undefined}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
@@ -213,6 +218,11 @@ function SelectRow({
           </option>
         ))}
       </Select>
+      {hint && (
+        <span id={hintId} className="muted settings-row__hint">
+          {hint}
+        </span>
+      )}
     </SettingsRow>
   );
 }
@@ -341,6 +351,7 @@ function BusinessDetailsForm({ business }: { business: Business }) {
         value={timeZone}
         options={withCurrent(TIME_ZONES, business.timeZone)}
         onChange={edit(setTimeZone)}
+        hint="Saved for a later version. For now, dates are grouped by UTC days everywhere in the app."
       />
       <SelectRow
         label="Currency"
