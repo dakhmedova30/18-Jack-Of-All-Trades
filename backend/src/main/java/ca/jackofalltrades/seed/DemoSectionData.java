@@ -36,9 +36,11 @@ import org.springframework.stereotype.Component;
  * Sample discounts, markets, commissions, a miscellaneous group and online shop expenses for the
  * demo account. Each of those sections is filled only while it is empty, so an account that
  * already has data (like the live demo's) gets the sections it is missing and keeps everything
- * else. Sales link to the sample products by name; a line whose product is missing, inactive or
- * short on stock is left out, so this never fails on data the owner has changed. Runs as the
- * business (see {@link DemoSampleData}), through the normal services.
+ * else; only its products' stock goes down, by what the sample sales sell. A section that is
+ * emptied again is filled again on the next startup. Sales link to the sample products by name;
+ * a line whose product is missing, inactive or short on stock is left out, so data the owner has
+ * changed doesn't make a sale fail. Runs as the business (see {@link DemoSampleData}), through
+ * the normal services.
  */
 @Component
 class DemoSectionData {

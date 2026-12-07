@@ -124,9 +124,10 @@ public class DemoSampleData {
 
     /**
      * Adds the items, sales and expenses if the business has no items yet, then fills each empty
-     * section (discounts, markets, commissions, miscellaneous, online shop expenses). Data the
-     * owner already has (like the live demo's) is never touched or duplicated. Returns whether
-     * anything was added.
+     * section (discounts, markets, commissions, miscellaneous, online shop expenses). Records the
+     * owner already has (like the live demo's) are never edited, deleted or duplicated, though the
+     * sample sales take stock from the sample products like any sale. Returns whether anything
+     * was added.
      */
     @Transactional
     public boolean addWhereEmpty(Integer businessId) {
