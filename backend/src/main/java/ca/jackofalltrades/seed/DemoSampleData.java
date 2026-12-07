@@ -23,10 +23,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Sample items, restocks, costs and sales for the demo account, so every page has something to
- * show. The data is fixed (no randomness) and dated relative to now: about six weeks back, plus a
- * restock, a cost and a few sales that always fall in the current UTC month, so the "this month"
- * views (Home, Sales, Expenses) are never empty. Everything goes through the normal services, so
+ * Sample items, restocks, costs and sales for the demo account, plus the sales sections
+ * ({@link DemoSectionData}), so every page has something to show. The data is fixed (no
+ * randomness) and dated relative to now: about six weeks back, plus a restock, a cost and a few
+ * sales that always fall in the current UTC month, so the "this month" views (Home, Sales,
+ * Expenses) are never empty. Everything goes through the normal services, so
  * stock and validation rules apply just as if the owner had typed it in.
  */
 @Component
@@ -109,31 +110,33 @@ public class DemoSampleData {
     private final ExpenseService expenseService;
     private final SaleService saleService;
     private final ChannelService channelService;
+    private final DemoSectionData sections;
 
     public DemoSampleData(ItemRepository items, ItemService itemService, ExpenseService expenseService,
-            SaleService saleService, ChannelService channelService) {
+            SaleService saleService, ChannelService channelService, DemoSectionData sections) {
         this.items = items;
         this.itemService = itemService;
         this.expenseService = expenseService;
         this.saleService = saleService;
         this.channelService = channelService;
+        this.sections = sections;
     }
 
     /**
-     * Adds the sample data if the business has no items yet, so data the owner already has (like
-     * the live demo's) is never touched or duplicated. Returns whether anything was added.
+     * Adds the items, sales and expenses if the business has no items yet, then fills each empty
+     * section (discounts, markets, commissions, miscellaneous, online shop expenses). Records the
+     * owner already has (like the live demo's) are never edited, deleted or duplicated, though the
+     * sample sales take stock from the sample products like any sale. Returns whether anything
+     * was added.
      */
     @Transactional
-    public boolean addIfEmpty(Integer businessId) {
-        return addIfEmpty(businessId, Instant.now());
+    public boolean addWhereEmpty(Integer businessId) {
+        return addWhereEmpty(businessId, Instant.now());
     }
 
-    /** {@link #addIfEmpty(Integer)} as if it were {@code now}; for tests. */
+    /** {@link #addWhereEmpty(Integer)} as if it were {@code now}; for tests. */
     @Transactional
-    public boolean addIfEmpty(Integer businessId, Instant now) {
-        if (items.existsByBusinessId(businessId)) {
-            return false;
-        }
+    public boolean addWhereEmpty(Integer businessId, Instant now) {
         // The services take the business from the security context, as for a logged-in request.
         SecurityContext previous = SecurityContextHolder.getContext();
         SecurityContext context = SecurityContextHolder.createEmptyContext();
@@ -141,11 +144,14 @@ public class DemoSampleData {
                 new BusinessPrincipal(businessId), null, List.of()));
         SecurityContextHolder.setContext(context);
         try {
-            add(now);
+            boolean addedItems = !items.existsByBusinessId(businessId);
+            if (addedItems) {
+                add(now);
+            }
+            return sections.addToEmptySections(now) || addedItems;
         } finally {
             SecurityContextHolder.setContext(previous);
         }
-        return true;
     }
 
     /** Items first, then restocks (adding stock), then sales (taking it), so stock never runs short. */
@@ -198,7 +204,7 @@ public class DemoSampleData {
     }
 
     /** The starter channel with this name, or the first channel if it was renamed or deleted. */
-    private static Integer channelId(List<ChannelResponse> channels, String name) {
+    static Integer channelId(List<ChannelResponse> channels, String name) {
         return channels.stream()
                 .filter(channel -> channel.name().equals(name))
                 .findFirst()
@@ -207,10 +213,13 @@ public class DemoSampleData {
                 .orElseThrow(() -> new IllegalStateException("The demo business has no sales channels"));
     }
 
-    /** The entry's date and hour, counted back from now's UTC date; never later than now. */
     private static String daysAgo(Instant now, Past<?> past) {
-        Instant at = LocalDate.ofInstant(now, ZoneOffset.UTC).minusDays(past.daysAgo())
-                .atTime(past.hour(), 0).toInstant(ZoneOffset.UTC);
+        return daysAgo(now, past.daysAgo(), past.hour());
+    }
+
+    /** That many days before now's UTC date, at {@code hour}:00 UTC; never later than now. */
+    static String daysAgo(Instant now, int days, int hour) {
+        Instant at = LocalDate.ofInstant(now, ZoneOffset.UTC).minusDays(days).atTime(hour, 0).toInstant(ZoneOffset.UTC);
         return iso(at.isAfter(now) ? now : at);
     }
 

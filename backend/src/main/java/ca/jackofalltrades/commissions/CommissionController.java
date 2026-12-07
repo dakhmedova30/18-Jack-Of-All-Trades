@@ -1,6 +1,7 @@
 package ca.jackofalltrades.commissions;
 
 import ca.jackofalltrades.common.api.Ids;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Commission records and their sales/expense links. */
+@Tag(name = "Commissions", description = "Custom orders with their deadlines, sales and expenses.")
 @RestController
 @RequestMapping("/api/commissions")
 public class CommissionController {
