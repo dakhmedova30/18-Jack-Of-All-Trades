@@ -114,6 +114,22 @@ public class DiscountService {
                 .update();
     }
 
+    /**
+     * Points this business's discounts for item tag {@code oldName} at {@code newName}, so they
+     * keep applying after the tag is renamed on the items.
+     */
+    @Transactional
+    public void renameAppliesTo(String oldName, String newName) {
+        jdbc.sql("""
+                        UPDATE discounts SET applies_to = :newName, updated_at = now()
+                        WHERE business_id = :b AND applies_to = :oldName
+                        """)
+                .param("b", currentBusiness.id())
+                .param("oldName", oldName)
+                .param("newName", newName)
+                .update();
+    }
+
     /** The distinct item tags a discount can apply to, for the form's dropdown. */
     @Transactional(readOnly = true)
     public List<String> appliesToOptions() {
