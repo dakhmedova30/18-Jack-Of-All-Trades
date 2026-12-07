@@ -388,7 +388,8 @@ describe('SalesAnalyticsPage charts', () => {
         expect(analyticsApi.getSalesTrends).toHaveBeenLastCalledWith(DEFAULT_PERIOD, [1]),
       );
       expect(button).toHaveAccessibleName('Channels Online');
-      await user.click(button);
+      // Ticking a box leaves the menu open, to tick more.
+      expect(button).toHaveAttribute('aria-expanded', 'true');
       // With only some ticked, the tick-all box is half-ticked.
       expect(screen.getByRole('checkbox', { name: 'All channels' })).toBePartiallyChecked();
       let revenue = await findCard('Revenue by month');
@@ -429,8 +430,7 @@ describe('SalesAnalyticsPage charts', () => {
       const { button } = await openChannels();
       const all = screen.getByRole('checkbox', { name: 'All channels' });
       await user.click(all);
-      expect(button).toHaveAttribute('aria-expanded', 'false');
-      await user.click(button);
+      expect(button).toHaveAttribute('aria-expanded', 'true');
       for (const name of ['Online', 'In person', 'Market']) {
         expect(screen.getByRole('checkbox', { name })).toBeChecked();
       }
@@ -443,7 +443,6 @@ describe('SalesAnalyticsPage charts', () => {
         expect(analyticsApi.getSalesTrends).toHaveBeenLastCalledWith(DEFAULT_PERIOD, [1, 2]),
       );
       // Ticking it again is every channel: no narrowing at all.
-      await user.click(button);
       await user.click(screen.getByRole('checkbox', { name: 'Market' }));
       await waitFor(() =>
         expect(analyticsApi.getSalesTrends).toHaveBeenLastCalledWith(DEFAULT_PERIOD, undefined),
@@ -465,7 +464,7 @@ describe('SalesAnalyticsPage charts', () => {
       expect(screen.queryByRole('checkbox', { name: 'Online' })).not.toBeInTheDocument();
     });
 
-    it('closes the menu on a click outside it, or tabbing away, but not on a click inside it', async () => {
+    it('closes the menu on its button, a click outside it, or tabbing away, but not on a click inside it', async () => {
       const user = userEvent.setup();
       vi.mocked(analyticsApi.getSalesTrends).mockResolvedValue(SOME_SALES);
       render(<SalesAnalyticsPage />, { wrapper: Providers });
@@ -476,6 +475,14 @@ describe('SalesAnalyticsPage charts', () => {
       await user.click(menu);
       expect(button).toHaveAttribute('aria-expanded', 'true');
 
+      // So does ticking a box; its button closes it, as it opened it.
+      await user.click(screen.getByRole('checkbox', { name: 'Online' }));
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      await user.click(button);
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('group', { name: 'Channels' })).not.toBeInTheDocument();
+
+      await user.click(button);
       await user.click(document.body);
       expect(button).toHaveAttribute('aria-expanded', 'false');
       expect(screen.queryByRole('group', { name: 'Channels' })).not.toBeInTheDocument();
@@ -495,9 +502,8 @@ describe('SalesAnalyticsPage charts', () => {
       );
       render(<SalesAnalyticsPage />, { wrapper: Providers });
 
-      const { button } = await openChannels();
+      await openChannels();
       await user.click(screen.getByRole('checkbox', { name: 'In person' }));
-      await user.click(button);
       await user.click(screen.getByRole('checkbox', { name: 'Market' }));
       const card = await findCard('Sales trends');
       expect(
