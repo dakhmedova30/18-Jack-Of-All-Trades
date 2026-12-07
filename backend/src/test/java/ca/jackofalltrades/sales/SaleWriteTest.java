@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ca.jackofalltrades.PostgresTestBase;
+import ca.jackofalltrades.currency.CurrencyTotals;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
@@ -36,6 +37,9 @@ class SaleWriteTest extends PostgresTestBase {
 
     @Autowired
     private JdbcClient jdbcClient;
+
+    @Autowired
+    private CurrencyTotals currencyTotals;
 
     private int insertItem(int businessId, String name, int quantity, int priceCents) {
         return jdbcClient.sql("""
@@ -324,7 +328,7 @@ class SaleWriteTest extends PostgresTestBase {
     }
 
     @Test
-    void editKeepsADeletedDiscountOnlyWhenAsked() throws Exception {
+    void editKeepsADeletedDiscountInFullOnlyWhenAsked() throws Exception {
         Cookie cookie = registerAndLogin();
         int business = businessId(cookie);
         int online = channelId(business, "Online");
@@ -337,43 +341,128 @@ class SaleWriteTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.totalCents").value(8_400))
                 .andReturn().getResponse().getContentAsString();
         int saleId = JsonPath.read(body, "$.id");
-        int discountLine = JsonPath.read(body, "$.items[1].id");
         jdbcClient.sql("DELETE FROM discounts WHERE id = :id").param("id", discount).update();
+        String keep = """
+                {"soldAt":"%s","channelId":%d,"keptAdjustmentIds":[%d],"items":[%s]}
+                """;
+        String twoPrints = "{\"itemId\":%d,\"quantity\":2,\"unitPriceCents\":6000}".formatted(print);
 
-        String kept = replace(cookie, saleId, """
-                {"soldAt":"%s","channelId":%d,"keptAdjustmentIds":[%d],"items":[{"itemId":%d,"quantity":2}]}
-                """.formatted(SOLD_AT, online, discountLine, print))
+        body = replace(cookie, saleId, keep.formatted(SOLD_AT, online, line(body, 1), twoPrints))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCents").value(8_400))
                 .andExpect(jsonPath("$.items[1].kind").value("DISCOUNT"))
                 .andExpect(jsonPath("$.items[1].itemName").value("Friends"))
                 .andExpect(jsonPath("$.items[1].discountId").value(nullValue()))
                 .andReturn().getResponse().getContentAsString();
-        int keptLine = JsonPath.read(kept, "$.items[1].id");
 
-        // A kept discount can't take the subtotal below zero either.
-        String clamped = replace(cookie, saleId, """
-                {"soldAt":"%s","channelId":%d,"keptAdjustmentIds":[%d],
-                 "items":[{"itemId":%d,"quantity":1,"unitPriceCents":1000}]}
-                """.formatted(SOLD_AT, online, keptLine, print))
-                .andExpect(status().isOk())
+        // A kept discount can't take the items below zero, but keeps its full amount for later.
+        body = replace(cookie, saleId, keep.formatted(SOLD_AT, online, line(body, 1),
+                "{\"itemId\":%d,\"quantity\":1,\"unitPriceCents\":1000}".formatted(print)))
                 .andExpect(jsonPath("$.totalCents").value(0))
+                .andExpect(jsonPath("$.items[1].unitPriceCents").value(-3_600))
+                .andExpect(jsonPath("$.items[1].totalCents").value(-1_000))
                 .andReturn().getResponse().getContentAsString();
-        int itemLine = JsonPath.read(clamped, "$.items[0].id");
+        body = replace(cookie, saleId, keep.formatted(SOLD_AT, online, line(body, 1),
+                "{\"itemId\":%d,\"quantity\":2,\"isFree\":true}".formatted(print)))
+                .andExpect(jsonPath("$.totalCents").value(0))
+                .andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items[1].totalCents").value(0))
+                .andReturn().getResponse().getContentAsString();
+        body = replace(cookie, saleId, keep.formatted(SOLD_AT, online, line(body, 1), twoPrints))
+                .andExpect(jsonPath("$.totalCents").value(8_400))
+                .andReturn().getResponse().getContentAsString();
 
-        replace(cookie, saleId, """
-                {"soldAt":"%s","channelId":%d,"keptAdjustmentIds":[%d],"items":[{"itemId":%d,"quantity":2}]}
-                """.formatted(SOLD_AT, online, itemLine, print))
+        int itemLine = line(body, 0);
+        replace(cookie, saleId, keep.formatted(SOLD_AT, online, itemLine, twoPrints))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.message")
                         .value("Line " + itemLine + " is not a deleted discount or charge on this sale"));
 
         replace(cookie, saleId, """
-                {"soldAt":"%s","channelId":%d,"items":[{"itemId":%d,"quantity":2}]}
-                """.formatted(SOLD_AT, online, print))
+                {"soldAt":"%s","channelId":%d,"items":[%s]}
+                """.formatted(SOLD_AT, online, twoPrints))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalCents").value(2_000)) // edits keep the saved 10.00 price
+                .andExpect(jsonPath("$.totalCents").value(12_000))
                 .andExpect(jsonPath("$.items", hasSize(1)));
+    }
+
+    @Test
+    void aKeptDeletedChargeStaysInFullAndFollowsTheSalesCurrency() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        int online = channelId(business, "Online");
+        int print = insertItem(business, "Print", 5, 6_000);
+        int fee = jdbcClient.sql("""
+                        INSERT INTO discounts (business_id, name, kind, is_charge, value_type, value, currency)
+                        VALUES (:business, 'Card fee', 'SOLID', true, 'AMOUNT', 5, 'CAD')
+                        RETURNING id
+                        """)
+                .param("business", business).query(Integer.class).single();
+        String body = record(cookie, """
+                {"soldAt":"%s","channelId":%d,"discountIds":[%d],"items":[{"itemId":%d,"quantity":1}]}
+                """.formatted(SOLD_AT, online, fee, print))
+                .andExpect(jsonPath("$.totalCents").value(6_500))
+                .andReturn().getResponse().getContentAsString();
+        int saleId = JsonPath.read(body, "$.id");
+        jdbcClient.sql("DELETE FROM discounts WHERE id = :id").param("id", fee).update();
+
+        // Charges aren't capped: all of it stays even when the items are free.
+        body = replace(cookie, saleId, """
+                {"soldAt":"%s","channelId":%d,"keptAdjustmentIds":[%d],
+                 "items":[{"itemId":%d,"quantity":1,"isFree":true}]}
+                """.formatted(SOLD_AT, online, line(body, 1), print))
+                .andExpect(jsonPath("$.totalCents").value(500))
+                .andExpect(jsonPath("$.items[1].kind").value("CHARGE"))
+                .andReturn().getResponse().getContentAsString();
+
+        int inUsd = Math.toIntExact(currencyTotals.convertCents(500, "CAD", "USD"));
+        replace(cookie, saleId, """
+                {"soldAt":"%s","channelId":%d,"currency":"USD","keptAdjustmentIds":[%d],
+                 "items":[{"itemId":%d,"quantity":1,"isFree":true}]}
+                """.formatted(SOLD_AT, online, line(body, 1), print))
+                .andExpect(jsonPath("$.totalCents").value(inUsd))
+                .andExpect(jsonPath("$.items[1].unitPriceCents").value(inUsd));
+    }
+
+    @Test
+    void keptLinesAreOnlyForEditsAndCountTowardTheLimit() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        int online = channelId(business, "Online");
+        int print = insertItem(business, "Print", 5, 6_000);
+        int discount = insertHundredPercentDiscount(business, "Friends");
+        String body = record(cookie, """
+                {"soldAt":"%s","channelId":%d,"discountIds":[%d],"items":[{"itemId":%d,"quantity":1}]}
+                """.formatted(SOLD_AT, online, discount, print))
+                .andReturn().getResponse().getContentAsString();
+        int saleId = JsonPath.read(body, "$.id");
+        int oldLine = line(body, 1);
+        jdbcClient.sql("DELETE FROM discounts WHERE id = :id").param("id", discount).update();
+        String keep = """
+                {"soldAt":"%s","channelId":%d,"keptAdjustmentIds":[%d],"items":[{"itemId":%d,"quantity":1}]}
+                """;
+
+        record(cookie, keep.formatted(SOLD_AT, online, oldLine, print))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("Only an edit can keep a deleted discount or charge"));
+        replace(cookie, saleId, """
+                {"soldAt":"%s","channelId":%d,"discountIds":[1,2,3,4,5,6,7,8,9,10],"keptAdjustmentIds":[%d],
+                 "items":[{"itemId":%d,"quantity":1}]}
+                """.formatted(SOLD_AT, online, oldLine, print))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("At most 10 discounts or charges"));
+
+        replace(cookie, saleId, keep.formatted(SOLD_AT, online, oldLine, print)).andExpect(status().isOk());
+        // Saving gave the lines new ids, so a form opened before that save is out of date.
+        replace(cookie, saleId, keep.formatted(SOLD_AT, online, oldLine, print))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.message")
+                        .value("This sale changed since you opened it. Reload it and try again."));
+    }
+
+    /** The id of a sale JSON's line at {@code index}. */
+    private static int line(String saleJson, int index) {
+        return JsonPath.read(saleJson, "$.items[" + index + "].id");
     }
 
     private int insertHundredPercentDiscount(int business, String name) {

@@ -9,6 +9,7 @@ import ca.jackofalltrades.discounts.DiscountCalculator;
 import ca.jackofalltrades.discounts.DiscountResponse;
 import ca.jackofalltrades.discounts.DiscountService;
 import ca.jackofalltrades.common.api.BadRequestException;
+import ca.jackofalltrades.common.api.ConflictException;
 import ca.jackofalltrades.common.api.NotFoundException;
 import ca.jackofalltrades.common.api.Paginated;
 import ca.jackofalltrades.common.api.UtcPeriod;
@@ -43,6 +44,9 @@ public class SaleService {
     /** The demo's describeLines.ts limit, which is also the description field's limit. */
     static final int DESCRIPTION_MAX = 200;
     static final long MAX_TOTAL_LINE_QUANTITY = 100_000;
+
+    /** Discounts and charges on one sale, from the library and kept deleted ones together. */
+    static final int MAX_ADJUSTMENTS = 10;
 
     private final SaleRepository sales;
     private final SaleQueries queries;
@@ -193,6 +197,12 @@ public class SaleService {
                 || new LinkedHashSet<>(input.keptAdjustmentIds()).size() != input.keptAdjustmentIds().size()) {
             throw new BadRequestException("Each discount or charge can only be applied once");
         }
+        if (input.discountIds().size() + input.keptAdjustmentIds().size() > MAX_ADJUSTMENTS) {
+            throw new BadRequestException("At most " + MAX_ADJUSTMENTS + " discounts or charges");
+        }
+        if (sale.getId() == null && !input.keptAdjustmentIds().isEmpty()) {
+            throw new BadRequestException("Only an edit can keep a deleted discount or charge");
+        }
         if (input.items().isEmpty() && input.tipCents() == null) {
             throw new BadRequestException("A sale needs at least one item or a tip");
         }
@@ -275,28 +285,31 @@ public class SaleService {
         }
         long eligibleSubtotal = eligiblePrices.stream().mapToLong(Integer::longValue).sum();
         long appliedDiscountCents = 0;
-        Map<Integer, SaleLine> deletedDiscountLines = sale.getLines().stream()
-                .filter(line -> line.getDiscountId() == null
-                        && ("DISCOUNT".equals(line.getKind()) || "CHARGE".equals(line.getKind())))
+        Map<Integer, SaleLine> savedLines = sale.getLines().stream()
                 .collect(Collectors.toMap(SaleLine::getId, Function.identity()));
         for (Integer lineId : input.keptAdjustmentIds()) {
-            SaleLine kept = deletedDiscountLines.get(lineId);
+            SaleLine kept = savedLines.get(lineId);
             if (kept == null) {
-                throw new BadRequestException("Line " + lineId + " is not a deleted discount or charge on this sale");
+                // Lines get new ids on every save, so the form was opened before another save.
+                throw new ConflictException("This sale changed since you opened it. Reload it and try again.");
             }
             boolean charge = "CHARGE".equals(kept.getKind());
-            long amount = Math.abs((long) kept.getTotalCents());
+            if (kept.getDiscountId() != null || !charge && !"DISCOUNT".equals(kept.getKind())) {
+                throw new BadRequestException("Line " + lineId + " is not a deleted discount or charge on this sale");
+            }
+            // The full amount, even if an earlier edit applied less of it (see SaleLine.adjustment).
+            int full = Math.abs(kept.getUnitPriceCents());
             if (repricing) {
-                amount = convertedUnitPrice(Math.toIntExact(amount), sale.getCurrency(), saleCurrency);
+                full = convertedUnitPrice(full, sale.getCurrency(), saleCurrency);
             }
+            long applied = full;
             if (!charge) {
-                amount = Math.min(amount, eligibleSubtotal - appliedDiscountCents);
-                appliedDiscountCents += amount;
+                applied = Math.min(full, eligibleSubtotal - appliedDiscountCents);
+                appliedDiscountCents += applied;
             }
-            if (amount > 0) {
-                lines.add(SaleLine.adjustment(kept.getKind(), kept.getItemName(),
-                        Math.toIntExact(charge ? amount : -amount), null));
-            }
+            int sign = charge ? 1 : -1;
+            lines.add(SaleLine.adjustment(kept.getKind(), kept.getItemName(), sign * full,
+                    Math.toIntExact(sign * applied), null));
         }
         for (Integer discountId : input.discountIds()) {
             DiscountResponse discount = discounts.find(sale.getBusinessId(), discountId)

@@ -169,11 +169,14 @@ describe('MarketSaleFormModal', () => {
     );
   });
 
-  function renderEdit(onSubmit: (input: SaleInput) => Promise<void>) {
+  function renderEdit(
+    onSubmit: (input: SaleInput) => Promise<void>,
+    sale = saleWithDeletedDiscount,
+  ) {
     render(
       <MarketSaleFormModal
         target={miscTarget}
-        sale={saleWithDeletedDiscount}
+        sale={sale}
         onCancel={vi.fn()}
         onSubmit={onSubmit}
       />,
@@ -205,5 +208,21 @@ describe('MarketSaleFormModal', () => {
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ keptAdjustmentIds: [] })),
     );
+  });
+
+  it('shows the full amount of a capped discount and caps the estimate like the server', async () => {
+    const [itemLine, discountLine] = saleWithDeletedDiscount.items;
+    const capped: Sale = {
+      ...saleWithDeletedDiscount,
+      totalCents: 0,
+      items: [itemLine, { ...discountLine, unitPriceCents: -3000, totalCents: -1000 }],
+    };
+    const checkbox = await renderEdit(vi.fn(), capped);
+
+    expect(checkbox).toHaveAccessibleName(
+      `Friends (${formatCents(-3000, 'CAD')}, deleted from your library)`,
+    );
+    await waitFor(() => expect(screen.getByText(formatCents(0, 'CAD'))).toBeInTheDocument());
+    expect(screen.queryByText(formatCents(-2000, 'CAD'))).not.toBeInTheDocument();
   });
 });

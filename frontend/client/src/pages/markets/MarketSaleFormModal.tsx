@@ -209,19 +209,6 @@ export function MarketSaleFormModal({
       tags: item?.tags ?? [],
     }));
   });
-  const discountEstimate = [...discountIds].reduce((total, discountId) => {
-    const discount = discounts.find((entry) => entry.id === discountId);
-    if (!discount) return total;
-    const eligible = linePrices
-      .filter((line) => discount.appliesTo === null || line.tags.includes(discount.appliesTo))
-      .map((line) => line.price);
-    const amount = estimateDiscount(discount, eligible);
-    return total + (discount.isCharge ? amount : -amount);
-  }, 0);
-  const keptEstimate = deletedDiscountLines
-    .filter((line) => keptAdjustmentIds.has(line.id))
-    .reduce((total, line) => total + line.totalCents, 0);
-  const parsedTip = tip.trim() ? (parseDollarsToCents(tip) ?? 0) : 0;
   const estimatedGross = lines.reduce((sum, line) => {
     if (line.isFree || line.isTrade) return sum;
     const quantity = Number(line.quantity);
@@ -236,7 +223,33 @@ export function MarketSaleFormModal({
       ? sum
       : sum + unitPrice * quantity;
   }, 0);
-  const totalEstimate = estimatedGross + discountEstimate + keptEstimate + parsedTip;
+  // As the server applies them: kept lines first, then the library's. Discounts together can't
+  // take more than the paid items' total; charges count in full.
+  const keptLines = deletedDiscountLines.filter((line) => keptAdjustmentIds.has(line.id));
+  const adjustments = [
+    ...keptLines.map((line) => ({
+      amount: Math.abs(line.unitPriceCents),
+      isCharge: line.kind === 'CHARGE',
+    })),
+    ...[...discountIds].flatMap((discountId) => {
+      const discount = discounts.find((entry) => entry.id === discountId);
+      if (!discount) return [];
+      const eligible = linePrices
+        .filter((line) => discount.appliesTo === null || line.tags.includes(discount.appliesTo))
+        .map((line) => line.price);
+      return [{ amount: estimateDiscount(discount, eligible), isCharge: discount.isCharge }];
+    }),
+  ];
+  const adjustmentEstimate = adjustments.reduce(
+    ({ total, room }, { amount, isCharge }) => {
+      if (isCharge) return { total: total + amount, room };
+      const taken = Math.min(amount, room);
+      return { total: total - taken, room: room - taken };
+    },
+    { total: 0, room: estimatedGross },
+  ).total;
+  const parsedTip = tip.trim() ? (parseDollarsToCents(tip) ?? 0) : 0;
+  const totalEstimate = estimatedGross + adjustmentEstimate + parsedTip;
   const needsCurrencyEstimate =
     lines.some((line) => {
       const item = itemById.get(Number(line.itemId));
@@ -246,7 +259,7 @@ export function MarketSaleFormModal({
       const discount = discounts.find((entry) => entry.id === id);
       return discount !== undefined && discount.currency !== currency;
     }) ||
-    (keptEstimate !== 0 && sale?.originalCurrency !== currency);
+    (keptLines.length > 0 && sale?.originalCurrency !== currency);
   const hasLargeQuantity = lines.some((line) => Number(line.quantity) > 1000);
 
   function updateLine(key: string, changes: Partial<LineState>) {
@@ -565,7 +578,7 @@ export function MarketSaleFormModal({
                     });
                   }}
                 />
-                {`${line.itemName} (${formatCents(line.totalCents, sale?.originalCurrency)}, deleted from your library)`}
+                {`${line.itemName} (${formatCents(line.unitPriceCents, sale?.originalCurrency)}, deleted from your library)`}
               </label>
             ))}
             {discounts.map((discount) => (
