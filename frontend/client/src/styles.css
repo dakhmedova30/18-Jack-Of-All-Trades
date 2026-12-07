@@ -917,6 +917,12 @@ code {
   overscroll-behavior: contain;
 }
 
+/* Popups close by getting the hidden attribute; keep a popup's own display (e.g. flex)
+   from showing it anyway. */
+.anchored-popup[hidden] {
+  display: none;
+}
+
 /* The passage being read aloud, outlined like keyboard focus. The bottom scroll margin
    keeps it clear of the fixed reader bar when it's scrolled into view. */
 .speech-reader-highlight {
