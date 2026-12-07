@@ -19,8 +19,9 @@ public record UtcPeriod(Instant start, Instant end, boolean chosen) {
 
     /**
      * {@code from} to {@code to}, both included, or the calendar month of {@code today} up to the
-     * end of today when both are null, so records dated later don't count yet. 400, with the same messages as the Analytics trends, unless both or neither are
-     * given, {@code from} is on or before {@code to}, and the period is under {@link #MAX_YEARS}.
+     * end of today when both are null, so records dated later don't count yet. 400, with the same
+     * messages as the Analytics trends, unless both or neither are given, {@code from} is on or
+     * before {@code to}, and the period is under {@link #MAX_YEARS}.
      */
     public static UtcPeriod chosenOrMonth(LocalDate today, LocalDate from, LocalDate to) {
         if (from == null && to == null) {

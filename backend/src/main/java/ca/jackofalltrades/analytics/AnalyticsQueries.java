@@ -56,8 +56,7 @@ public class AnalyticsQueries {
     }
 
     /**
-     * Every sale line of this business sold at or after {@code since} and before {@code until};
-     * a null {@code until} means no upper bound, as the demo's ranges. A null {@code channelId}
+     * Every sale line of this business sold in {@code [since, until)}. A null {@code channelId}
      * means every channel.
      */
     List<TaggedLine> revenueLines(int businessId, Instant since, Instant until, Integer channelId) {
@@ -70,16 +69,9 @@ public class AnalyticsQueries {
 
     /** As {@link #revenueLines}, for expense lines by when they were incurred. Expenses have no channel. */
     List<TaggedLine> expenseLines(int businessId, Instant since, Instant until) {
-        String sql = "SELECT x.at, COALESCE(x.tags[1], 'Untagged') AS tag, x.currency, x.total_cents\nFROM "
-                + ALL_EXPENSE_LINES + "WHERE x.business_id = :businessId AND x.at >= :since\n";
-        Map<String, Object> params = new HashMap<>();
-        params.put("businessId", businessId);
-        params.put("since", utc(since));
-        if (until != null) {
-            sql += "AND x.at < :until\n";
-            params.put("until", utc(until));
-        }
-        return taggedLines(sql, params);
+        return taggedLines("SELECT x.at, COALESCE(x.tags[1], 'Untagged') AS tag, x.currency, x.total_cents\nFROM "
+                + ALL_EXPENSE_LINES + "WHERE x.business_id = :businessId AND x.at >= :since AND x.at < :until\n",
+                Map.of("businessId", businessId, "since", utc(since), "until", utc(until)));
     }
 
     /**
@@ -257,16 +249,15 @@ public class AnalyticsQueries {
     }
 
     /**
-     * The filter shared by the revenue queries: one business's sales from {@code since}, before
-     * {@code until} unless it's null, and in the channels {@code channelIds} unless it's null.
+     * The filter shared by the revenue queries: one business's sales in {@code [since, until)},
+     * and in the channels {@code channelIds} unless it's null.
      * Every value is a bound parameter (a list expands to one per id); only these fixed fragments
      * are added to the SQL.
      */
     private record SalesWhere(int businessId, Instant since, Instant until, List<Integer> channelIds) {
 
         String sql() {
-            return "WHERE s.business_id = :businessId AND s.sold_at >= :since\n"
-                    + (until == null ? "" : "AND s.sold_at < :until\n")
+            return "WHERE s.business_id = :businessId AND s.sold_at >= :since AND s.sold_at < :until\n"
                     + (channelIds == null ? "" : "AND s.channel_id IN (:channelIds)\n");
         }
 
@@ -274,9 +265,7 @@ public class AnalyticsQueries {
             Map<String, Object> params = new HashMap<>();
             params.put("businessId", businessId);
             params.put("since", utc(since));
-            if (until != null) {
-                params.put("until", utc(until));
-            }
+            params.put("until", utc(until));
             if (channelIds != null) {
                 params.put("channelIds", channelIds);
             }
