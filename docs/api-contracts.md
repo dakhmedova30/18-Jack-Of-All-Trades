@@ -76,7 +76,7 @@ One account is one business. Login sets a `jack_session` cookie that the browser
 | `PUT` | `/api/auth/me/logo` | the raw image bytes, same rules as the avatar | `200` `Business` | `400`, `401` |
 | `DELETE` | `/api/auth/me/logo` | — | `200` `Business` | `401` |
 | `DELETE` | `/api/auth/me` | `DeleteAccountInput` | `204`; the business and all its data are deleted, every session ends | `400` `Incorrect password`, `401` |
-| `PUT` | `/api/auth/me/password` | `ChangePasswordInput` | `204`; every other device is logged out | `400` (`Incorrect password`, too short, same as current), `401` |
+| `PUT` | `/api/auth/me/password` | `ChangePasswordInput` | `204`; every other device is logged out | `400` (`Incorrect password`, too short, only spaces, same as current), `401` |
 | `GET` | `/api/auth/sessions` | — | `200` `Session[]`, most recently active first | `401` |
 | `POST` | `/api/auth/sessions/logout-others` | — | `204`; every session but this one ends | `401` |
 | `GET` | `/api/auth/login-activity?limit` | — | `200` `LoginEvent[]`, newest first (`limit` 1 to 50, default 10; the newest 50 are kept) | `401` |
@@ -155,7 +155,7 @@ One account is one business. Login sets a `jack_session` cookie that the browser
 | --- | --- |
 | `name` | Business name; required; 1–120 characters, trimmed |
 | `email` | Required; valid address; ≤ 255 characters; trimmed and lowercased |
-| `password` | Register: 8–200 characters. Login: 1–200 characters |
+| `password` | Register: 8–200 characters, not only spaces (`Password can't be only spaces`). Login: 1–200 characters |
 
 **New businesses** start with four channels (§4.1): `In person`, `Online`, `Commission`, `Misc`; and five expense tags (§5.1): `supplier`, `supplies`, `rent`, `utilities`, `market`.
 

@@ -95,6 +95,28 @@ class AuthControllerTest extends PostgresTestBase {
     }
 
     @Test
+    void aPasswordOfOnlySpacesIsRejected() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "Shop", "email": "%s", "password": "        "}
+                                """.formatted(uniqueEmail())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].field").value("password"))
+                .andExpect(jsonPath("$.error.details[0].message").value("Password can't be only spaces"));
+
+        Cookie cookie = register("Test Business", uniqueEmail(), "correct-horse");
+        mockMvc.perform(put("/api/auth/me/password")
+                        .cookie(cookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword": "correct-horse", "newPassword": "          "}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].message").value("Password can't be only spaces"));
+    }
+
+    @Test
     void wrongPasswordIsRejected() throws Exception {
         String email = uniqueEmail();
         register("Shop", email, "correct-horse");
