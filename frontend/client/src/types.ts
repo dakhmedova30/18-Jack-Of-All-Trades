@@ -350,6 +350,8 @@ export interface SaleInput {
   tipCents?: number | null;
   /** Discounts and charges from the library, applied by the server. */
   discountIds?: number[];
+  /** On an edit, discount or charge lines whose discount was deleted, kept at their saved amount. */
+  keptAdjustmentIds?: number[];
 }
 
 export interface ExpenseItem {

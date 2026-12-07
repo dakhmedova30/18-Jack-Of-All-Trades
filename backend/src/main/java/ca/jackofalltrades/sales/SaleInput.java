@@ -55,16 +55,24 @@ public record SaleInput(
         Integer commissionId,
 
         @Positive(message = "Must be a positive number")
-        Integer miscId) {
+        Integer miscId,
+
+        /**
+         * On an edit, the ids of this sale's discount or charge lines whose discount was deleted
+         * from the library, to keep at their saved amount. Lines left out are removed.
+         */
+        @Size(max = 10, message = "At most 10 discounts or charges")
+        List<@NotNull(message = "Required") @Positive(message = "Must be a positive number") Integer> keptAdjustmentIds) {
 
     public SaleInput {
         description = description == null ? "" : description.strip();
         tags = Tags.normalize(tags);
         discountIds = discountIds == null ? List.of() : List.copyOf(discountIds);
+        keptAdjustmentIds = keptAdjustmentIds == null ? List.of() : List.copyOf(keptAdjustmentIds);
     }
 
     public SaleInput(String soldAt, Integer channelId, String description, List<String> tags, List<Line> items) {
-        this(soldAt, channelId, description, tags, items, null, null, null, null, null, null);
+        this(soldAt, channelId, description, tags, items, null, null, null, null, null, null, null);
     }
 
     /**
