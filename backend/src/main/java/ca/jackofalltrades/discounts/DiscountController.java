@@ -1,6 +1,7 @@
 package ca.jackofalltrades.discounts;
 
 import ca.jackofalltrades.common.api.Ids;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Discount and charge library endpoints. */
+@Tag(name = "Discounts & Charges", description = "Reusable discounts and charges for market and miscellaneous sales.")
 @RestController
 @RequestMapping("/api/discounts")
 public class DiscountController {

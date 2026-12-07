@@ -38,7 +38,7 @@ Start the backend with the `demo` profile to create the demo business:
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
 ```
 
-Then log in as `demo@jackofalltrades.test` / `ChangeMe123!`. No sample items, sales or expenses are seeded yet.
+Then log in as `demo@jackofalltrades.test` / `ChangeMe123!`. The account starts with sample products, sales, expenses, discounts, markets, commissions, a miscellaneous group and online shop expenses (`seed/DemoSampleData.java` and `seed/DemoSectionData.java`).
 
 ## Run the tests
 
