@@ -3664,9 +3664,10 @@ code {
   gap: 0.5rem;
 }
 
-/* A field's error message takes its own line under the input instead of
+/* A field's error message or hint takes its own line under the input instead of
    squeezing the input beside it. */
-.settings-row__body > .field-error {
+.settings-row__body > .field-error,
+.settings-row__body > .settings-row__hint {
   flex-basis: 100%;
 }
 
