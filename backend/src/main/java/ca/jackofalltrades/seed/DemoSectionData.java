@@ -132,7 +132,7 @@ class DemoSectionData {
     }
 
     private void addMarkets(LocalDate today, Instant now, String currency) {
-        int springFair = marketService.create(new MarketInput("Spring Craft Fair", today.minusDays(20),
+        int craftFair = marketService.create(new MarketInput("Community Craft Fair", today.minusDays(20),
                 today.minusDays(20), "Community Centre, Toronto", 6000, 1500, currency, null, "ACCEPTED", "YES",
                 List.of("craft fair"))).id();
         marketService.create(new MarketInput("Holiday Night Market", today.plusDays(14), today.plusDays(15),
@@ -141,7 +141,7 @@ class DemoSectionData {
         marketService.create(new MarketInput("Makers Pop-Up", today.plusDays(35), today.plusDays(35),
                 "Library Hall, Toronto", 4000, 0, currency, null, "PENDING", "PENDING", List.of("pop-up")));
         for (Sale sale : MARKET_SALES) {
-            record(sale, now, "In person", List.of(), springFair, null, null);
+            record(sale, now, "In person", List.of(), craftFair, null, null);
         }
     }
 

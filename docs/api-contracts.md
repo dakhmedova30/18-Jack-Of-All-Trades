@@ -430,7 +430,7 @@ Markets the business applied to or attended. A market's sales are ordinary sales
 ```json
 // Market: every amount in the market's own currency
 {
-  "id": 3, "name": "Spring Craft Fair", "startDate": "2026-11-17", "endDate": "2026-11-17",
+  "id": 3, "name": "Community Craft Fair", "startDate": "2026-11-17", "endDate": "2026-11-17",
   "location": "Community Centre, Toronto", "tableFeeCents": 6000, "extraExpensesCents": 1500,
   "currency": "CAD", "website": null, "status": "ACCEPTED", "going": "YES", "tags": ["craft fair"],
   "expensesCents": 7500, "revenueCents": 9200, "tipsCents": 500, "salesCount": 3, "profitCents": 1700,

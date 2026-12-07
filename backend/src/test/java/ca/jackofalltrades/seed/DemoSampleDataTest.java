@@ -108,8 +108,8 @@ class DemoSampleDataTest extends PostgresTestBase {
         // The past market has three sales, one with the prints deal (3 prints, 1 free) and one with a tip.
         mockMvc.perform(get("/api/markets").cookie(cookie))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.name == 'Spring Craft Fair')].salesCount").value(3))
-                .andExpect(jsonPath("$[?(@.name == 'Spring Craft Fair')].tipsCents").value(500));
+                .andExpect(jsonPath("$[?(@.name == 'Community Craft Fair')].salesCount").value(3))
+                .andExpect(jsonPath("$[?(@.name == 'Community Craft Fair')].tipsCents").value(500));
         assertThat(jdbcClient.sql("""
                         SELECT -sum(si.total_cents) FROM sale_items si JOIN sales s ON s.id = si.sale_id
                         WHERE s.business_id = :b AND si.kind = 'DISCOUNT'
