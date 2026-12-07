@@ -441,7 +441,8 @@ describe('ExpenseAnalyticsPage charts', () => {
         expect(analyticsApi.getExpenseTrends).toHaveBeenLastCalledWith(DEFAULT_PERIOD, ['stock']),
       );
       expect(button).toHaveAccessibleName('Tags stock');
-      await user.click(button);
+      // Ticking a box leaves the menu open, to tick more.
+      expect(button).toHaveAttribute('aria-expanded', 'true');
       const overview = await findCard('Expenses by month');
       expect(await overview.findByText('"stock" only')).toBeInTheDocument();
       expect(
