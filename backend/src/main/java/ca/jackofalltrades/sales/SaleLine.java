@@ -73,7 +73,16 @@ public class SaleLine {
 
     /** A discount, charge or tip line: no item, quantity 1, and a signed amount. */
     static SaleLine adjustment(String kind, String name, int amountCents, Integer discountId) {
-        SaleLine line = new SaleLine(null, name, 1, amountCents, amountCents);
+        return adjustment(kind, name, amountCents, amountCents, discountId);
+    }
+
+    /**
+     * A discount or charge line whose full amount ({@code unitPriceCents}) is more than what
+     * applies to this sale ({@code totalCents}), because a discount can't take the items below
+     * zero. A kept deleted discount (SaleService) keeps its full amount here for later edits.
+     */
+    static SaleLine adjustment(String kind, String name, int fullCents, int appliedCents, Integer discountId) {
+        SaleLine line = new SaleLine(null, name, 1, fullCents, appliedCents);
         line.kind = kind;
         line.discountId = discountId;
         return line;

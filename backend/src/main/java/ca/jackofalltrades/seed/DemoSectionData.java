@@ -199,7 +199,7 @@ class DemoSectionData {
                         .toList();
         saleService.record(new SaleInput(DemoSampleData.daysAgo(now, sale.daysAgo(), sale.hour()),
                 DemoSampleData.channelId(channelService.list(), channel), "", List.of(), lines, marketId, null,
-                sale.tipCents(), discountIds, commissionId, miscId));
+                sale.tipCents(), discountIds, commissionId, miscId, null));
     }
 
     /** The lines whose product exists by that name, is active and has the stock. */

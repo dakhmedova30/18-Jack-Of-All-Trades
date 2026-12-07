@@ -154,6 +154,14 @@ export function MarketSaleFormModal({
         (sale?.items ?? []).flatMap((line) => (line.discountId === null ? [] : [line.discountId])),
       ),
   );
+  // Lines whose discount was deleted from the library: they can't be recalculated, so the
+  // server keeps them at their saved amount while they stay ticked.
+  const deletedDiscountLines = (sale?.items ?? []).filter(
+    (line) => (line.kind === 'DISCOUNT' || line.kind === 'CHARGE') && line.discountId === null,
+  );
+  const [keptAdjustmentIds, setKeptAdjustmentIds] = useState<Set<number>>(
+    () => new Set(deletedDiscountLines.map((line) => line.id)),
+  );
   const [tip, setTip] = useState(() => {
     const tipLine = sale?.items.find((line) => line.kind === 'TIP');
     return tipLine ? centsToInputValue(tipLine.totalCents) : '';
@@ -212,16 +220,6 @@ export function MarketSaleFormModal({
       tags: item?.tags ?? [],
     }));
   });
-  const discountEstimate = [...discountIds].reduce((total, discountId) => {
-    const discount = discounts.find((entry) => entry.id === discountId);
-    if (!discount) return total;
-    const eligible = linePrices
-      .filter((line) => discount.appliesTo === null || line.tags.includes(discount.appliesTo))
-      .map((line) => line.price);
-    const amount = estimateDiscount(discount, eligible);
-    return total + (discount.isCharge ? amount : -amount);
-  }, 0);
-  const parsedTip = tip.trim() ? (parseDollarsToCents(tip) ?? 0) : 0;
   const estimatedGross = lines.reduce((sum, line) => {
     if (line.isFree || line.isTrade) return sum;
     const quantity = Number(line.quantity);
@@ -236,7 +234,33 @@ export function MarketSaleFormModal({
       ? sum
       : sum + unitPrice * quantity;
   }, 0);
-  const totalEstimate = estimatedGross + discountEstimate + parsedTip;
+  // As the server applies them: kept lines first, then the library's. Discounts together can't
+  // take more than the paid items' total; charges count in full.
+  const keptLines = deletedDiscountLines.filter((line) => keptAdjustmentIds.has(line.id));
+  const adjustments = [
+    ...keptLines.map((line) => ({
+      amount: Math.abs(line.unitPriceCents),
+      isCharge: line.kind === 'CHARGE',
+    })),
+    ...[...discountIds].flatMap((discountId) => {
+      const discount = discounts.find((entry) => entry.id === discountId);
+      if (!discount) return [];
+      const eligible = linePrices
+        .filter((line) => discount.appliesTo === null || line.tags.includes(discount.appliesTo))
+        .map((line) => line.price);
+      return [{ amount: estimateDiscount(discount, eligible), isCharge: discount.isCharge }];
+    }),
+  ];
+  const adjustmentEstimate = adjustments.reduce(
+    ({ total, room }, { amount, isCharge }) => {
+      if (isCharge) return { total: total + amount, room };
+      const taken = Math.min(amount, room);
+      return { total: total - taken, room: room - taken };
+    },
+    { total: 0, room: estimatedGross },
+  ).total;
+  const parsedTip = tip.trim() ? (parseDollarsToCents(tip) ?? 0) : 0;
+  const totalEstimate = estimatedGross + adjustmentEstimate + parsedTip;
   const needsCurrencyEstimate =
     lines.some((line) => {
       const item = itemById.get(Number(line.itemId));
@@ -245,7 +269,8 @@ export function MarketSaleFormModal({
     [...discountIds].some((id) => {
       const discount = discounts.find((entry) => entry.id === id);
       return discount !== undefined && discount.currency !== currency;
-    });
+    }) ||
+    (keptLines.length > 0 && sale?.originalCurrency !== currency);
   const hasLargeQuantity = lines.some((line) => Number(line.quantity) > 1000);
 
   function updateLine(key: string, changes: Partial<LineState>) {
@@ -331,6 +356,7 @@ export function MarketSaleFormModal({
       currency,
       tipCents,
       discountIds: [...discountIds],
+      keptAdjustmentIds: [...keptAdjustmentIds],
     };
   }
 
@@ -547,7 +573,27 @@ export function MarketSaleFormModal({
           hint="The estimate below updates with your selections; saved totals use server currency conversion."
         >
           <div id="market-sale-discounts">
-            {discounts.length === 0 && <span className="muted">None in your library yet</span>}
+            {discounts.length === 0 && deletedDiscountLines.length === 0 && (
+              <span className="muted">None in your library yet</span>
+            )}
+            {deletedDiscountLines.map((line) => (
+              <label key={`kept-${line.id}`} className="item-form__check">
+                <input
+                  type="checkbox"
+                  checked={keptAdjustmentIds.has(line.id)}
+                  onChange={(event) => {
+                    setDirty(true);
+                    setKeptAdjustmentIds((current) => {
+                      const next = new Set(current);
+                      if (event.target.checked) next.add(line.id);
+                      else next.delete(line.id);
+                      return next;
+                    });
+                  }}
+                />
+                {`${line.itemName} (${formatCents(line.unitPriceCents, sale?.originalCurrency)}, deleted from your library)`}
+              </label>
+            ))}
             {discounts.map((discount) => (
               <label key={discount.id} className="item-form__check">
                 <input
