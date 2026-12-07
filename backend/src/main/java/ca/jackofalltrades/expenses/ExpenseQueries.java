@@ -37,6 +37,44 @@ public class ExpenseQueries {
             + " OR e.description ILIKE :pattern"
             + " OR EXISTS (SELECT 1 FROM expense_items ei WHERE ei.expense_id = e.id AND ei.item_name ILIKE :pattern))";
 
+    /**
+     * Every expense line of every business, from whichever page it was recorded on: Expenses (a
+     * restock when it's linked to an item; an expense with no lines is one line of 0), Online
+     * Shop, commissions and Miscellaneous, plus each market's table fee and extra expenses, dated
+     * the market's first day. Costs kept as a day count from that day's midnight UTC. Each line
+     * keeps its record's tags and currency; {@code source} and {@code id} name the record it
+     * belongs to. Use it as a FROM item, filtered by {@code x.business_id} (Postgres applies that
+     * inside each branch).
+     */
+    public static final String ALL_EXPENSE_LINES = """
+            (
+                SELECT 'expense' AS source, e.id, e.business_id, e.incurred_at AS at, e.description, e.tags,
+                       CAST(e.currency AS TEXT) AS currency, ei.item_id IS NOT NULL AS restock,
+                       COALESCE(ei.total_cents, 0) AS total_cents
+                FROM expenses e LEFT JOIN expense_items ei ON ei.expense_id = e.id
+                UNION ALL
+                SELECT 'online', id, business_id, CAST(spent_on AS TIMESTAMP) AT TIME ZONE 'UTC',
+                       description, tags, CAST(currency AS TEXT), FALSE, amount_cents
+                FROM online_expenses
+                UNION ALL
+                SELECT 'commission', id, business_id, CAST(spent_on AS TIMESTAMP) AT TIME ZONE 'UTC',
+                       description, tags, CAST(currency AS TEXT), FALSE, amount_cents
+                FROM commission_expenses
+                UNION ALL
+                SELECT 'misc', id, business_id, CAST(spent_on AS TIMESTAMP) AT TIME ZONE 'UTC',
+                       description, tags, CAST(currency AS TEXT), FALSE, amount_cents
+                FROM misc_expenses
+                UNION ALL
+                SELECT 'market', id, business_id, CAST(start_date AS TIMESTAMP) AT TIME ZONE 'UTC',
+                       name || ' table fee', tags, CAST(currency AS TEXT), FALSE, table_fee_cents
+                FROM markets WHERE table_fee_cents > 0
+                UNION ALL
+                SELECT 'market', id, business_id, CAST(start_date AS TIMESTAMP) AT TIME ZONE 'UTC',
+                       name || ' extra expenses', tags, CAST(currency AS TEXT), FALSE, extra_expenses_cents
+                FROM markets WHERE extra_expenses_cents > 0
+            ) AS x
+            """;
+
     private final JdbcClient jdbcClient;
     private final CurrencyTotals currencyTotals;
 
@@ -122,12 +160,12 @@ public class ExpenseQueries {
                 "to", OffsetDateTime.ofInstant(to, ZoneOffset.UTC));
 
         Map<String, long[]> byCurrency = jdbcClient.sql("""
-                        SELECT e.currency,
-                               COALESCE(SUM(ei.total_cents) FILTER (WHERE ei.item_id IS NOT NULL), 0) AS restock_cents,
-                               COALESCE(SUM(ei.total_cents) FILTER (WHERE ei.item_id IS NULL), 0) AS running_cents
-                        FROM expenses e JOIN expense_items ei ON ei.expense_id = e.id
-                        WHERE e.business_id = :businessId AND e.incurred_at >= :from AND e.incurred_at < :to
-                        GROUP BY e.currency
+                        SELECT x.currency,
+                               COALESCE(SUM(x.total_cents) FILTER (WHERE x.restock), 0) AS restock_cents,
+                               COALESCE(SUM(x.total_cents) FILTER (WHERE NOT x.restock), 0) AS running_cents
+                        FROM""" + " " + ALL_EXPENSE_LINES + """
+                        WHERE x.business_id = :businessId AND x.at >= :from AND x.at < :to
+                        GROUP BY x.currency
                         """)
                 .params(params)
                 .query((rs, rowNum) -> Map.entry(
@@ -184,10 +222,10 @@ public class ExpenseQueries {
     /** Spending in {@code [from, to)}: each currency's subtotal converted, then added up. */
     private long periodTotal(int businessId, Instant from, Instant to, String targetCurrency) {
         Map<String, Long> byCurrency = jdbcClient.sql("""
-                        SELECT e.currency, SUM(ei.total_cents) AS total_cents
-                        FROM expenses e JOIN expense_items ei ON ei.expense_id = e.id
-                        WHERE e.business_id = :businessId AND e.incurred_at >= :from AND e.incurred_at < :to
-                        GROUP BY e.currency
+                        SELECT x.currency, SUM(x.total_cents) AS total_cents
+                        FROM""" + " " + ALL_EXPENSE_LINES + """
+                        WHERE x.business_id = :businessId AND x.at >= :from AND x.at < :to
+                        GROUP BY x.currency
                         """)
                 .param("businessId", businessId)
                 .param("from", OffsetDateTime.ofInstant(from, ZoneOffset.UTC))
@@ -199,22 +237,21 @@ public class ExpenseQueries {
     }
 
     /**
-     * The costliest expense in the period {@code params} gives, each converted to the account's
-     * currency first, as the largest sale is (the later one, then the higher id, on a tie); null
-     * with no expenses.
+     * The costliest expense in the period {@code params} gives, from any page (a market's table
+     * fee and extra expenses count separately), each converted to the account's currency first,
+     * as the largest sale is (the later one, then the higher id, on a tie); null with no expenses.
      */
     private ExpenseMonthBreakdown.LargestExpense largestExpense(Map<String, Object> params, String targetCurrency) {
         return jdbcClient.sql("""
-                        SELECT e.id, e.incurred_at, e.description, e.currency,
-                               COALESCE(SUM(ei.total_cents), 0) AS total_cents
-                        FROM expenses e LEFT JOIN expense_items ei ON ei.expense_id = e.id
-                        WHERE e.business_id = :businessId AND e.incurred_at >= :from AND e.incurred_at < :to
-                        GROUP BY e.id, e.incurred_at, e.description, e.currency
+                        SELECT x.source, x.id, x.at, x.description, x.currency, SUM(x.total_cents) AS total_cents
+                        FROM""" + " " + ALL_EXPENSE_LINES + """
+                        WHERE x.business_id = :businessId AND x.at >= :from AND x.at < :to
+                        GROUP BY x.source, x.id, x.at, x.description, x.currency
                         """)
                 .params(params)
                 .query((rs, rowNum) -> new ExpenseMonthBreakdown.LargestExpense(
                         rs.getInt("id"),
-                        rs.getObject("incurred_at", OffsetDateTime.class).toInstant(),
+                        rs.getObject("at", OffsetDateTime.class).toInstant(),
                         rs.getString("description"),
                         currencyTotals.convertCents(rs.getLong("total_cents"), rs.getString("currency"), targetCurrency)))
                 .list().stream()

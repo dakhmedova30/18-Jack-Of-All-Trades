@@ -126,6 +126,39 @@ class ExpenseMonthBreakdownTest extends PostgresTestBase {
     }
 
     @Test
+    void costsFromEveryPageAreRunningCosts() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        int clay = insertItem(business, "Clay");
+        insertExpense(business, OffsetDateTime.parse("2025-10-03T12:00:00Z"), clay, 2, 50);
+        jdbcClient.sql("""
+                        INSERT INTO online_expenses (business_id, spent_on, amount_cents)
+                        VALUES (:b, DATE '2025-09-20', 7), (:b, DATE '2025-10-05', 10);
+                        INSERT INTO commission_expenses (business_id, spent_on, amount_cents)
+                        VALUES (:b, DATE '2025-10-10', 20);
+                        INSERT INTO misc_expenses (business_id, spent_on, amount_cents)
+                        VALUES (:b, DATE '2025-10-12', 40);
+                        INSERT INTO markets (business_id, name, start_date, end_date, table_fee_cents,
+                                             extra_expenses_cents, currency)
+                        VALUES (:b, 'Fair', DATE '2025-10-20', DATE '2025-10-20', 80, 160, 'CAD');
+                        """)
+                .param("b", business).update();
+
+        mockMvc.perform(get("/api/expenses/month-breakdown").param("from", "2025-10-01").param("to", "2025-10-31")
+                        .cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.restockCents").value(50))
+                .andExpect(jsonPath("$.runningCents").value(310))
+                .andExpect(jsonPath("$.totalCents").value(360))
+                .andExpect(jsonPath("$.previousTotalCents").value(7))
+                // The market's table fee and extra expenses are separate costs; the extra is the largest.
+                .andExpect(jsonPath("$.largestExpense.description").value("Fair extra expenses"))
+                .andExpect(jsonPath("$.largestExpense.totalCents").value(160))
+                .andExpect(jsonPath("$.largestExpense.incurredAt").value("2025-10-20T00:00:00Z"))
+                .andExpect(jsonPath("$.topRestockItems[*].name", contains("Clay")));
+    }
+
+    @Test
     void aOneDayPeriodComparesWithTheDayBefore() throws Exception {
         Cookie cookie = registerAndLogin();
         int business = businessId(cookie);

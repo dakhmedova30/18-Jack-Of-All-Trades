@@ -1,5 +1,7 @@
 package ca.jackofalltrades.analytics;
 
+import static ca.jackofalltrades.expenses.ExpenseQueries.ALL_EXPENSE_LINES;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -13,6 +15,7 @@ import org.springframework.stereotype.Component;
 /**
  * Read-only queries over sales, expenses and items, ported from the demo's analytics.repository.ts.
  * They return raw tagged lines; bucketing and the "top N + Other" folding happen in AnalyticsService.
+ * "Expenses" here means every cost the business recorded, on whichever page (see ALL_EXPENSE_LINES).
  */
 @Component
 public class AnalyticsQueries {
@@ -67,16 +70,13 @@ public class AnalyticsQueries {
 
     /** As {@link #revenueLines}, for expense lines by when they were incurred. Expenses have no channel. */
     List<TaggedLine> expenseLines(int businessId, Instant since, Instant until) {
-        String sql = """
-                SELECT e.incurred_at AS at, COALESCE(e.tags[1], 'Untagged') AS tag, e.currency, ei.total_cents
-                FROM expenses e JOIN expense_items ei ON ei.expense_id = e.id
-                WHERE e.business_id = :businessId AND e.incurred_at >= :since
-                """;
+        String sql = "SELECT x.at, COALESCE(x.tags[1], 'Untagged') AS tag, x.currency, x.total_cents\nFROM "
+                + ALL_EXPENSE_LINES + "WHERE x.business_id = :businessId AND x.at >= :since\n";
         Map<String, Object> params = new HashMap<>();
         params.put("businessId", businessId);
         params.put("since", utc(since));
         if (until != null) {
-            sql += "AND e.incurred_at < :until\n";
+            sql += "AND x.at < :until\n";
             params.put("until", utc(until));
         }
         return taggedLines(sql, params);
@@ -150,12 +150,10 @@ public class AnalyticsQueries {
         if (tags != null) {
             params.put("tags", tags);
         }
-        return jdbcClient.sql("""
-                        SELECT e.incurred_at AS at, COALESCE(e.tags[1], 'Untagged') AS tag, e.currency,
-                               ei.item_id IS NOT NULL AS restock, ei.total_cents
-                        FROM expenses e JOIN expense_items ei ON ei.expense_id = e.id
-                        WHERE e.business_id = :businessId AND e.incurred_at >= :since AND e.incurred_at < :until
-                        """ + (tags == null ? "" : "AND COALESCE(e.tags[1], 'Untagged') IN (:tags)\n"))
+        return jdbcClient.sql("SELECT x.at, COALESCE(x.tags[1], 'Untagged') AS tag, x.currency, x.restock, "
+                        + "x.total_cents\nFROM " + ALL_EXPENSE_LINES
+                        + "WHERE x.business_id = :businessId AND x.at >= :since AND x.at < :until\n"
+                        + (tags == null ? "" : "AND COALESCE(x.tags[1], 'Untagged') IN (:tags)\n"))
                 .params(params)
                 .query((rs, rowNum) -> new CostLine(
                         rs.getObject("at", OffsetDateTime.class).toInstant(),
@@ -171,14 +169,9 @@ public class AnalyticsQueries {
      * of Expense Analytics' tag filter. By name, ignoring case, with "Untagged" last.
      */
     List<String> expenseFirstTags(int businessId) {
-        return jdbcClient.sql("""
-                        SELECT tag FROM (
-                            SELECT DISTINCT COALESCE(tags[1], 'Untagged') AS tag
-                            FROM expenses
-                            WHERE business_id = :businessId
-                        ) AS used
-                        ORDER BY tag = 'Untagged', lower(tag), tag
-                        """)
+        return jdbcClient.sql("SELECT tag FROM (SELECT DISTINCT COALESCE(x.tags[1], 'Untagged') AS tag FROM "
+                        + ALL_EXPENSE_LINES + "WHERE x.business_id = :businessId) AS used\n"
+                        + "ORDER BY tag = 'Untagged', lower(tag), tag\n")
                 .param("businessId", businessId)
                 .query(String.class)
                 .list();
@@ -252,7 +245,8 @@ public class AnalyticsQueries {
                         SELECT MIN(at) AS first, MAX(at) AS last FROM (
                             SELECT sold_at AS at FROM sales WHERE business_id = :businessId
                             UNION ALL
-                            SELECT incurred_at FROM expenses WHERE business_id = :businessId
+                            SELECT x.at FROM""" + " " + ALL_EXPENSE_LINES + """
+                            WHERE x.business_id = :businessId
                         ) AS records
                         """)
                 .param("businessId", businessId)

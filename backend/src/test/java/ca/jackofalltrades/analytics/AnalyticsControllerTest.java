@@ -187,6 +187,55 @@ class AnalyticsControllerTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.expenseSeries[0].values[14]").value(30));
     }
 
+    /**
+     * One cost from each page besides Expenses, for {@code business}: an Online Shop expense
+     * (10 on Oct 5, tagged "fees"), a commission expense (20 on Oct 10) and a miscellaneous one
+     * (40 on Oct 12), both untagged, and a market from Oct 20 with an 80 table fee and 160 of
+     * extra expenses, tagged "fair".
+     */
+    private void insertCostsFromEveryOtherPage(int business) {
+        jdbcClient.sql("""
+                        INSERT INTO online_expenses (business_id, spent_on, amount_cents, tags)
+                        VALUES (:b, DATE '2026-10-05', 10, '{fees}');
+                        INSERT INTO commissions (business_id, name, deadline)
+                        VALUES (:b, 'Portrait', DATE '2026-12-01');
+                        INSERT INTO commission_expenses (business_id, commission_id, spent_on, amount_cents)
+                        VALUES (:b, (SELECT MAX(id) FROM commissions WHERE business_id = :b), DATE '2026-10-10', 20);
+                        INSERT INTO miscellaneous_records (business_id, name) VALUES (:b, 'Clear-out');
+                        INSERT INTO misc_expenses (business_id, misc_id, spent_on, amount_cents)
+                        VALUES (:b, (SELECT MAX(id) FROM miscellaneous_records WHERE business_id = :b),
+                                DATE '2026-10-12', 40);
+                        INSERT INTO markets (business_id, name, start_date, end_date, table_fee_cents,
+                                             extra_expenses_cents, currency, tags)
+                        VALUES (:b, 'Fair', DATE '2026-10-20', DATE '2026-10-21', 80, 160, 'CAD', '{fair}');
+                        """)
+                .param("b", business).update();
+    }
+
+    @Test
+    void expensesFromEveryPageCount() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        insertExpense(business, Instant.parse("2026-10-15T12:00:00Z"), 5, "supplies");
+        insertCostsFromEveryOtherPage(business);
+        insertCostsFromEveryOtherPage(businessId(registerAndLogin()));
+
+        mockMvc.perform(get("/api/analytics/summary?from=2026-10-01&to=2026-10-31").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalExpensesCents").value(315))
+                .andExpect(jsonPath("$.netProfitCents").value(-315))
+                .andExpect(jsonPath("$.expensesByTag[*].label", contains("fair", "Untagged", "fees", "supplies")))
+                .andExpect(jsonPath("$.expensesByTag[*].valueCents", contains(240, 60, 10, 5)))
+                // The market's costs fall on its first day, Oct 20.
+                .andExpect(jsonPath("$.expenseSeries[0].label").value("fair"))
+                .andExpect(jsonPath("$.expenseSeries[0].values[19]").value(240));
+        mockMvc.perform(get("/api/analytics/expense-tags").cookie(cookie))
+                .andExpect(jsonPath("$", contains("fair", "fees", "supplies", "Untagged")));
+        mockMvc.perform(get("/api/analytics/date-range").cookie(cookie))
+                .andExpect(jsonPath("$.firstDate").value("2026-10-05"))
+                .andExpect(jsonPath("$.lastDate").value("2026-10-20"));
+    }
+
     @Test
     void periodOverAMonthGroupsByWeek() throws Exception {
         Cookie cookie = registerAndLogin();
