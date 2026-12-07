@@ -1,6 +1,7 @@
 package ca.jackofalltrades.onlineshop;
 
 import ca.jackofalltrades.common.api.Ids;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Online shop endpoints: the monthly overview and the shop's expense entries. */
+@Tag(name = "Online Shop", description = "Monthly totals of the Online Shop's sales, and its expenses.")
 @RestController
 @RequestMapping("/api/online-shop")
 public class OnlineShopController {
