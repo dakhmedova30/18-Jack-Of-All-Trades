@@ -189,7 +189,8 @@ public class SaleService {
         long remainingOneTime = sale.getLines().stream()
                 .filter(line -> "ITEM".equals(line.getKind()) && line.getItemId() == null)
                 .mapToLong(SaleLine::getQuantity).sum();
-        if (new LinkedHashSet<>(input.discountIds()).size() != input.discountIds().size()) {
+        if (new LinkedHashSet<>(input.discountIds()).size() != input.discountIds().size()
+                || new LinkedHashSet<>(input.keptAdjustmentIds()).size() != input.keptAdjustmentIds().size()) {
             throw new BadRequestException("Each discount or charge can only be applied once");
         }
         if (input.items().isEmpty() && input.tipCents() == null) {
@@ -274,6 +275,29 @@ public class SaleService {
         }
         long eligibleSubtotal = eligiblePrices.stream().mapToLong(Integer::longValue).sum();
         long appliedDiscountCents = 0;
+        Map<Integer, SaleLine> deletedDiscountLines = sale.getLines().stream()
+                .filter(line -> line.getDiscountId() == null
+                        && ("DISCOUNT".equals(line.getKind()) || "CHARGE".equals(line.getKind())))
+                .collect(Collectors.toMap(SaleLine::getId, Function.identity()));
+        for (Integer lineId : input.keptAdjustmentIds()) {
+            SaleLine kept = deletedDiscountLines.get(lineId);
+            if (kept == null) {
+                throw new BadRequestException("Line " + lineId + " is not a deleted discount or charge on this sale");
+            }
+            boolean charge = "CHARGE".equals(kept.getKind());
+            long amount = Math.abs((long) kept.getTotalCents());
+            if (repricing) {
+                amount = convertedUnitPrice(Math.toIntExact(amount), sale.getCurrency(), saleCurrency);
+            }
+            if (!charge) {
+                amount = Math.min(amount, eligibleSubtotal - appliedDiscountCents);
+                appliedDiscountCents += amount;
+            }
+            if (amount > 0) {
+                lines.add(SaleLine.adjustment(kept.getKind(), kept.getItemName(),
+                        Math.toIntExact(charge ? amount : -amount), null));
+            }
+        }
         for (Integer discountId : input.discountIds()) {
             DiscountResponse discount = discounts.find(sale.getBusinessId(), discountId)
                     .orElseThrow(() -> new BadRequestException("Discount " + discountId + " does not exist"));

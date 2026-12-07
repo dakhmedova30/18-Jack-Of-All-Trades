@@ -372,6 +372,7 @@ were recorded in different currencies.
 - Market and commission `revenueCents` include tips; `tipsCents` also reports them separately, and profit is revenue less expenses. Commission and Miscellaneous records include a `receivedOn` date; create requests that omit it default to the current date, while updates that omit it preserve the stored date. A commission deadline cannot precede that date.
 - `totalCents` (line and sale) is calculated by the server.
 - Discounts cannot reduce the item subtotal below zero; a repeated ID in `discountIds` is rejected.
+- Editing a sale recalculates its `discountIds` from the library. A discount or charge line whose discount was since deleted (`discountId: null`) can't be recalculated, so list its line `id` in `keptAdjustmentIds` to keep it at its saved amount (converted if the sale's currency changes); lines left out are removed. Any other id → `400 Line 12 is not a deleted discount or charge on this sale`.
 - Recording a sale decreases stock; editing restores the old lines and applies the new ones; deleting restores stock.
 - Not enough stock → `400 Not enough stock for "Flower Print" (have 1, need 2)`, and nothing is saved.
 - `largestSale` is `null` in a month with no sales; `averageSaleCents` is then `0`.

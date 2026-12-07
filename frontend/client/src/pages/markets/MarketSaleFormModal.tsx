@@ -147,6 +147,14 @@ export function MarketSaleFormModal({
         (sale?.items ?? []).flatMap((line) => (line.discountId === null ? [] : [line.discountId])),
       ),
   );
+  // Lines whose discount was deleted from the library: they can't be recalculated, so the
+  // server keeps them at their saved amount while they stay ticked.
+  const deletedDiscountLines = (sale?.items ?? []).filter(
+    (line) => (line.kind === 'DISCOUNT' || line.kind === 'CHARGE') && line.discountId === null,
+  );
+  const [keptAdjustmentIds, setKeptAdjustmentIds] = useState<Set<number>>(
+    () => new Set(deletedDiscountLines.map((line) => line.id)),
+  );
   const [tip, setTip] = useState(() => {
     const tipLine = sale?.items.find((line) => line.kind === 'TIP');
     return tipLine ? centsToInputValue(tipLine.totalCents) : '';
@@ -210,6 +218,9 @@ export function MarketSaleFormModal({
     const amount = estimateDiscount(discount, eligible);
     return total + (discount.isCharge ? amount : -amount);
   }, 0);
+  const keptEstimate = deletedDiscountLines
+    .filter((line) => keptAdjustmentIds.has(line.id))
+    .reduce((total, line) => total + line.totalCents, 0);
   const parsedTip = tip.trim() ? (parseDollarsToCents(tip) ?? 0) : 0;
   const estimatedGross = lines.reduce((sum, line) => {
     if (line.isFree || line.isTrade) return sum;
@@ -225,7 +236,7 @@ export function MarketSaleFormModal({
       ? sum
       : sum + unitPrice * quantity;
   }, 0);
-  const totalEstimate = estimatedGross + discountEstimate + parsedTip;
+  const totalEstimate = estimatedGross + discountEstimate + keptEstimate + parsedTip;
   const needsCurrencyEstimate =
     lines.some((line) => {
       const item = itemById.get(Number(line.itemId));
@@ -234,7 +245,8 @@ export function MarketSaleFormModal({
     [...discountIds].some((id) => {
       const discount = discounts.find((entry) => entry.id === id);
       return discount !== undefined && discount.currency !== currency;
-    });
+    }) ||
+    (keptEstimate !== 0 && sale?.originalCurrency !== currency);
   const hasLargeQuantity = lines.some((line) => Number(line.quantity) > 1000);
 
   function updateLine(key: string, changes: Partial<LineState>) {
@@ -319,6 +331,7 @@ export function MarketSaleFormModal({
       currency,
       tipCents,
       discountIds: [...discountIds],
+      keptAdjustmentIds: [...keptAdjustmentIds],
     };
   }
 
@@ -534,7 +547,27 @@ export function MarketSaleFormModal({
           hint="The estimate below updates with your selections; saved totals use server currency conversion."
         >
           <div id="market-sale-discounts">
-            {discounts.length === 0 && <span className="muted">None in your library yet</span>}
+            {discounts.length === 0 && deletedDiscountLines.length === 0 && (
+              <span className="muted">None in your library yet</span>
+            )}
+            {deletedDiscountLines.map((line) => (
+              <label key={`kept-${line.id}`} className="item-form__check">
+                <input
+                  type="checkbox"
+                  checked={keptAdjustmentIds.has(line.id)}
+                  onChange={(event) => {
+                    setDirty(true);
+                    setKeptAdjustmentIds((current) => {
+                      const next = new Set(current);
+                      if (event.target.checked) next.add(line.id);
+                      else next.delete(line.id);
+                      return next;
+                    });
+                  }}
+                />
+                {`${line.itemName} (${formatCents(line.totalCents, sale?.originalCurrency)}, deleted from your library)`}
+              </label>
+            ))}
             {discounts.map((discount) => (
               <label key={discount.id} className="item-form__check">
                 <input

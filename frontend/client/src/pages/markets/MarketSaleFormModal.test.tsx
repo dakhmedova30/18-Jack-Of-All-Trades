@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as channelApi from '../../api/channels';
 import * as discountApi from '../../api/discounts';
 import * as itemApi from '../../api/items';
-import type { Discount, Item } from '../../types';
+import type { Discount, Item, Sale, SaleInput } from '../../types';
 import { formatCents } from '../../utils/money';
 import { MarketSaleFormModal } from './MarketSaleFormModal';
 
@@ -47,6 +47,60 @@ const discount: Discount = {
   currency: 'CAD',
   createdAt: '2026-10-18T00:00:00.000Z',
   updatedAt: '2026-10-18T00:00:00.000Z',
+};
+
+/** A sale of 2 Prints whose 3.00 "Friends" discount was since deleted from the library. */
+const saleWithDeletedDiscount: Sale = {
+  id: 9,
+  soldAt: '2026-10-18T12:00:00.000Z',
+  channel: { id: 1, name: 'Misc' },
+  description: 'Print x 2',
+  tags: [],
+  totalCents: 700,
+  currency: 'CAD',
+  originalAmount: 7,
+  originalCurrency: 'CAD',
+  items: [
+    {
+      id: 11,
+      itemId: 1,
+      itemName: 'Print',
+      quantity: 2,
+      unitPriceCents: 500,
+      totalCents: 1000,
+      kind: 'ITEM',
+      isFree: false,
+      isTrade: false,
+      discountId: null,
+    },
+    {
+      id: 12,
+      itemId: null,
+      itemName: 'Friends',
+      quantity: 1,
+      unitPriceCents: -300,
+      totalCents: -300,
+      kind: 'DISCOUNT',
+      isFree: false,
+      isTrade: false,
+      discountId: null,
+    },
+  ],
+  marketId: null,
+  commissionId: null,
+  miscId: 7,
+  createdAt: '2026-10-18T12:00:00.000Z',
+  updatedAt: '2026-10-18T12:00:00.000Z',
+};
+
+const miscTarget = {
+  marketId: null,
+  commissionId: null,
+  miscId: 7,
+  channelName: 'Misc',
+  title: 'Edit sale',
+  currency: 'CAD' as const,
+  defaultDate: '2026-10-18',
 };
 
 describe('MarketSaleFormModal', () => {
@@ -112,6 +166,44 @@ describe('MarketSaleFormModal', () => {
           }),
         ],
       }),
+    );
+  });
+
+  function renderEdit(onSubmit: (input: SaleInput) => Promise<void>) {
+    render(
+      <MarketSaleFormModal
+        target={miscTarget}
+        sale={saleWithDeletedDiscount}
+        onCancel={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+    return screen.findByLabelText(/^Friends \(.*, deleted from your library\)$/);
+  }
+
+  it('keeps a discount deleted from the library at its saved amount', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    expect(await renderEdit(onSubmit)).toBeChecked();
+    await waitFor(() => expect(screen.getByText(formatCents(700, 'CAD'))).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ discountIds: [], keptAdjustmentIds: [12] }),
+      ),
+    );
+  });
+
+  it('drops a deleted discount once it is unticked', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    await user.click(await renderEdit(onSubmit));
+    await waitFor(() => expect(screen.getByText(formatCents(1000, 'CAD'))).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ keptAdjustmentIds: [] })),
     );
   });
 });

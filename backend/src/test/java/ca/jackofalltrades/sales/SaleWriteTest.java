@@ -323,6 +323,59 @@ class SaleWriteTest extends PostgresTestBase {
         assertThat(stock(item)).isEqualTo(2);
     }
 
+    @Test
+    void editKeepsADeletedDiscountOnlyWhenAsked() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        int online = channelId(business, "Online");
+        int print = insertItem(business, "Print", 5, 6_000);
+        int discount = insertHundredPercentDiscount(business, "Friends");
+        jdbcClient.sql("UPDATE discounts SET value = 30 WHERE id = :id").param("id", discount).update();
+        String body = record(cookie, """
+                {"soldAt":"%s","channelId":%d,"discountIds":[%d],"items":[{"itemId":%d,"quantity":2}]}
+                """.formatted(SOLD_AT, online, discount, print))
+                .andExpect(jsonPath("$.totalCents").value(8_400))
+                .andReturn().getResponse().getContentAsString();
+        int saleId = JsonPath.read(body, "$.id");
+        int discountLine = JsonPath.read(body, "$.items[1].id");
+        jdbcClient.sql("DELETE FROM discounts WHERE id = :id").param("id", discount).update();
+
+        String kept = replace(cookie, saleId, """
+                {"soldAt":"%s","channelId":%d,"keptAdjustmentIds":[%d],"items":[{"itemId":%d,"quantity":2}]}
+                """.formatted(SOLD_AT, online, discountLine, print))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCents").value(8_400))
+                .andExpect(jsonPath("$.items[1].kind").value("DISCOUNT"))
+                .andExpect(jsonPath("$.items[1].itemName").value("Friends"))
+                .andExpect(jsonPath("$.items[1].discountId").value(nullValue()))
+                .andReturn().getResponse().getContentAsString();
+        int keptLine = JsonPath.read(kept, "$.items[1].id");
+
+        // A kept discount can't take the subtotal below zero either.
+        String clamped = replace(cookie, saleId, """
+                {"soldAt":"%s","channelId":%d,"keptAdjustmentIds":[%d],
+                 "items":[{"itemId":%d,"quantity":1,"unitPriceCents":1000}]}
+                """.formatted(SOLD_AT, online, keptLine, print))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCents").value(0))
+                .andReturn().getResponse().getContentAsString();
+        int itemLine = JsonPath.read(clamped, "$.items[0].id");
+
+        replace(cookie, saleId, """
+                {"soldAt":"%s","channelId":%d,"keptAdjustmentIds":[%d],"items":[{"itemId":%d,"quantity":2}]}
+                """.formatted(SOLD_AT, online, itemLine, print))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message")
+                        .value("Line " + itemLine + " is not a deleted discount or charge on this sale"));
+
+        replace(cookie, saleId, """
+                {"soldAt":"%s","channelId":%d,"items":[{"itemId":%d,"quantity":2}]}
+                """.formatted(SOLD_AT, online, print))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCents").value(2_000)) // edits keep the saved 10.00 price
+                .andExpect(jsonPath("$.items", hasSize(1)));
+    }
+
     private int insertHundredPercentDiscount(int business, String name) {
         return jdbcClient.sql("""
                         INSERT INTO discounts (business_id, name, kind, is_charge, value_type, value, currency)
