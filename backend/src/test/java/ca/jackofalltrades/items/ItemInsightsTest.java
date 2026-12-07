@@ -66,7 +66,7 @@ class ItemInsightsTest extends PostgresTestBase {
     void emptyInventoryHasZeroInsights() throws Exception {
         Cookie cookie = registerAndLogin();
         Instant start = startOfThisMonth();
-        Instant end = start.atOffset(ZoneOffset.UTC).plusMonths(1).toInstant();
+        Instant end = LocalDate.now(ZoneOffset.UTC).plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
 
         mockMvc.perform(get("/api/items/insights").cookie(cookie))
                 .andExpect(status().isOk())

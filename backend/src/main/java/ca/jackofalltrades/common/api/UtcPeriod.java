@@ -18,14 +18,14 @@ public record UtcPeriod(Instant start, Instant end, boolean chosen) {
     public static final int MAX_YEARS = 100;
 
     /**
-     * {@code from} to {@code to}, both included, or the calendar month of {@code today} when both
-     * are null. 400, with the same messages as the Analytics trends, unless both or neither are
+     * {@code from} to {@code to}, both included, or the calendar month of {@code today} up to the
+     * end of today when both are null, so records dated later don't count yet. 400, with the same messages as the Analytics trends, unless both or neither are
      * given, {@code from} is on or before {@code to}, and the period is under {@link #MAX_YEARS}.
      */
     public static UtcPeriod chosenOrMonth(LocalDate today, LocalDate from, LocalDate to) {
         if (from == null && to == null) {
             LocalDate first = today.withDayOfMonth(1);
-            return new UtcPeriod(startOf(first), startOf(first.plusMonths(1)), false);
+            return new UtcPeriod(startOf(first), startOf(today.plusDays(1)), false);
         }
         if (from == null || to == null) {
             throw new BadRequestException("Give both 'from' and 'to', or neither");

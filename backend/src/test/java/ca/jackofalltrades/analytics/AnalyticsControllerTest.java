@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -144,7 +145,7 @@ class AnalyticsControllerTest extends PostgresTestBase {
     }
 
     @Test
-    void onlyThisBusinessFromTheWindowStartCounts() throws Exception {
+    void onlyThisBusinessWithinTheWindowCounts() throws Exception {
         Cookie mine = registerAndLogin();
         Cookie theirs = registerAndLogin();
         int business = businessId(mine);
@@ -152,14 +153,13 @@ class AnalyticsControllerTest extends PostgresTestBase {
         Instant windowStart = AnalyticsWindow.forRange("12months", now).start();
         insertSale(business, now, 100, "print");
         insertSale(business, windowStart.minus(Duration.ofDays(1)), 5000, "old");       // before the window
-        insertSale(business, now.plus(Duration.ofDays(400)), 70, "future");            // after the last bucket
+        insertSale(business, now.plus(Duration.ofDays(1)), 70, "future");              // after today
         insertSale(businessId(theirs), now, 9999, "theirs");
 
-        // As the demo: a future-dated sale counts in the totals and the tag ranking, but in no bucket.
         mockMvc.perform(get("/api/analytics/summary").cookie(mine))
-                .andExpect(jsonPath("$.totalRevenueCents").value(170))
+                .andExpect(jsonPath("$.totalRevenueCents").value(100))
                 .andExpect(jsonPath("$.revenueSeries[*].label", contains("print")))
-                .andExpect(jsonPath("$.salesByTag[*].label", contains("print", "future")));
+                .andExpect(jsonPath("$.salesByTag[*].label", contains("print")));
     }
 
     @Test
@@ -217,6 +217,28 @@ class AnalyticsControllerTest extends PostgresTestBase {
                                 'ACCEPTED', 'NO', '{skipped}');
                         """)
                 .param("b", business).update();
+    }
+
+    @Test
+    void anUpcomingMarketsFeesDontCountUntilItStarts() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        jdbcClient.sql("""
+                        INSERT INTO markets (business_id, name, start_date, end_date, table_fee_cents,
+                                             extra_expenses_cents, currency)
+                        VALUES (:b, 'Today', :today, :today, 50, 0, 'CAD'),
+                               (:b, 'Tomorrow', :tomorrow, :tomorrow, 7000, 0, 'CAD')
+                        """)
+                .param("b", business)
+                .param("today", today)
+                .param("tomorrow", today.plusDays(1))
+                .update();
+
+        for (String range : List.of("week", "month", "ytd", "12months")) {
+            mockMvc.perform(get("/api/analytics/summary?range=" + range).cookie(cookie))
+                    .andExpect(jsonPath("$.totalExpensesCents").value(50));
+        }
     }
 
     @Test
