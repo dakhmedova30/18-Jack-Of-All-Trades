@@ -377,6 +377,7 @@ were recorded in different currencies.
 | `currency` | Optional; `CAD`, `USD`, `EUR`, `GBP` or `AUD`. Defaults to the sale's current currency, or the account's for a new sale. Item prices are converted into it |
 | `tipCents` | Optional; 1–999,999,999. Added as a `TIP` line |
 | `discountIds` | Optional; up to 10 of your discounts and charges (§4.6), each at most once. Each becomes a `DISCOUNT` (negative) or `CHARGE` line |
+| `keptAdjustmentIds` | Optional, edits only; up to 10 ids of this sale's `DISCOUNT` or `CHARGE` lines whose discount was deleted, kept at their saved amount (see Behavior) |
 
 **Behavior:**
 - A `channelId` that isn't one of yours → `400 Channel 3 does not exist`. It's checked before the lines.
