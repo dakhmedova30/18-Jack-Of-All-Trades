@@ -1,6 +1,7 @@
 package ca.jackofalltrades.expenses;
 
 import ca.jackofalltrades.common.api.BadRequestException;
+import ca.jackofalltrades.common.api.FilterChoices;
 import ca.jackofalltrades.common.api.NotFoundException;
 import ca.jackofalltrades.common.api.Paginated;
 import ca.jackofalltrades.common.api.UtcPeriod;
@@ -92,12 +93,15 @@ public class ExpenseService {
      * Expense Analytics' cards ("Spent", "Where the money goes"...) for {@code from} to {@code to}
      * (both included, UTC days), compared with the same number of days before; or, when neither is
      * given, this UTC calendar month compared with all of last month.
+     *
+     * @param tags only costs whose first tag ("Untagged" for none) is one of these count, in the
+     *     period and the one compared; null, empty or only blanks for every cost
      */
     @Transactional(readOnly = true)
-    public ExpenseMonthBreakdown breakdown(LocalDate from, LocalDate to) {
+    public ExpenseMonthBreakdown breakdown(LocalDate from, LocalDate to, List<String> tags) {
         UtcPeriod period = UtcPeriod.chosenOrMonth(LocalDate.now(ZoneOffset.UTC), from, to);
         return queries.periodBreakdown(currentBusiness.id(), period.previous().start(), period.start(),
-                period.end(), TOP_RESTOCK_ITEMS, accountCurrency());
+                period.end(), FilterChoices.tags(tags), TOP_RESTOCK_ITEMS, accountCurrency());
     }
 
     @Transactional

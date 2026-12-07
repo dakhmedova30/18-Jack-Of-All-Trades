@@ -228,7 +228,7 @@ A page customers can read **without logging in**: the business's public details 
 | Method | Path | Request body | Success |
 | --- | --- | --- | --- |
 | `GET` | `/api/items?page&pageSize&search&sort&order` | — | `200` `Paginated<Item>` |
-| `GET` | `/api/items/insights` | query: `days` (optional, 1–365), or `from` and `to` (optional dates, both included) | `200` `InventoryInsights` |
+| `GET` | `/api/items/insights` | query: `days` (optional, 1–365), or `from` and `to` (optional dates, both included); `channelId` (optional, repeatable) | `200` `InventoryInsights` |
 | `GET` | `/api/items/low-stock?limit` | — | `200` `LowStock` |
 | `GET` | `/api/items/tags` | — | `200` `{ name, itemCount }[]`, the tags in use, most used first |
 | `PUT` | `/api/items/tags?name=Old` | `{ "name": "New" }` | `200` `{ name, itemCount }`; renames the tag on every item that has it (an item that already has `New` just loses `Old`), and on discounts that apply to `Old`. Renaming onto an existing tag merges the two, so the discounts for `Old` then apply to the items tagged `New` as well. Renaming a tag to its own name changes nothing. `400` invalid name (same rules as an item tag); `404` no item has `Old` |
@@ -263,7 +263,9 @@ A page customers can read **without logging in**: the business's public details 
 // worth at selling price (notSellingValueCents, part of stockValueCents). The period is this
 // UTC month; with ?days=N the last N days up to now; or with ?from&to those whole UTC days, both
 // included (the same rules and 400s as the Analytics trends; days with from/to is a 400 too).
-// periodStart/periodEnd give it.
+// periodStart/periodEnd give it. channelId, repeatable, counts only those channels' sales as
+// selling (the sellers and notSelling), as Sales Analytics' channel filter chose; stock value
+// doesn't depend on channels.
 {
   "stockValueCents": 482000, "totalUnits": 310,
   "periodStart": "2026-10-01T00:00:00.000Z", "periodEnd": "2026-11-01T00:00:00.000Z",
@@ -308,7 +310,7 @@ One photo per item, with the same upload rules as the profile picture (§2). Ite
 | Method | Path | Request body | Success |
 | --- | --- | --- | --- |
 | `GET` | `/api/sales?page&pageSize&search&sort&order&channelId&marketId&commissionId&miscId&from&to` | — | `200` `Paginated<Sale>` |
-| `GET` | `/api/sales/month-summary?from&to` | — | `200` `SalesMonthSummary` |
+| `GET` | `/api/sales/month-summary?from&to&channelId` | — | `200` `SalesMonthSummary` |
 | `GET` | `/api/sales/{id}` | — | `200` `Sale` |
 | `POST` | `/api/sales` | `SaleInput` | `201` `Sale` |
 | `PATCH` | `/api/sales/{id}` | `SaleInput`: **replaces** the whole sale, including all lines | `200` `Sale` |
@@ -317,7 +319,7 @@ One photo per item, with the same upload rules as the profile picture (§2). Ite
 
 - **List:** `search` matches tags, the description, the channel's name, or item names on the sale's lines. `sort` is `soldAt` (default), `id`, `total`, `tags` (first tag) or `channel` (channel name); `order` is `desc` (default) or `asc`. Sorting by `tags` or `channel` ignores case; untagged sales go last either way.
 - **Filters** (all optional, combined with each other and with `search`): `channelId` keeps one channel's sales (another business's channel matches nothing). `marketId`, `commissionId` and `miscId` keep the sales of one market (§4.2), commission (§4.4) or miscellaneous group (§4.5); the detail pages use them. `from` and `to` are dates (`2026-10-01`) and both ends are inclusive whole UTC days, as the app displays dates; either may be given alone. `400 'from' must be on or before 'to'` for a backwards range, `400 Invalid value for 'from'` for a value that isn't a real date, `400 'from' must be a date between the years 1 and 9999` outside those years, and a validation error on `channelId` below 1.
-- **`month-summary`:** this UTC month, or with `from` and `to` (dates, both included, whole UTC days) the period Sales Analytics' date filter chose. Give both or neither (`400 Give both 'from' and 'to', or neither`); `400 'from' must be on or before 'to'`; `400 The period must be shorter than 100 years`; `400 Invalid value for 'from'` for a value that isn't a date.
+- **`month-summary`:** this UTC month, or with `from` and `to` (dates, both included, whole UTC days) the period Sales Analytics' date filter chose. Give both or neither (`400 Give both 'from' and 'to', or neither`); `400 'from' must be on or before 'to'`; `400 The period must be shorter than 100 years`; `400 Invalid value for 'from'` for a value that isn't a date. `channelId`, repeatable, counts only those channels' sales, as Sales Analytics' channel filter chose (as in `sales-trends`, §6); a validation error below 1.
 
 ```json
 // Sale
@@ -599,7 +601,7 @@ A library of discounts and charges that market and miscellaneous sales can apply
 
 *Source: `claude-demo`; sorting and `month-breakdown` from `merge-ui-mods`; description and expense tags from `implement-user-login` (Oct 22).*
 
-Same endpoints as Sales, with `GET /api/expenses/month-breakdown?from&to` in place of `month-summary`.
+Same endpoints as Sales, with `GET /api/expenses/month-breakdown?from&to&tag` in place of `month-summary`.
 `GET /api/expenses/line-report` returns all classified expense lines with their original transaction IDs,
 source and display currencies, and line totals for the grouped expense views.
 
@@ -667,7 +669,7 @@ source and display currencies, and line totals for the grouped expense views.
 - `totalCents` (line and expense) is calculated by the server.
 - Editing or deleting an expense undoes its restocks first. Only the net change has to be in stock: an edit that lowers a restock of 10 to 8 needs 2 unsold units, so the restock can still be edited after some of it sold. If the edit or delete would leave less than zero in stock → `400 Can't undo the restock of "Flower Print": only 3 in stock, need to remove 10 (some may have already been sold)`, and nothing changes. Lines whose item was deleted are skipped.
 - `bulk-delete` skips ids that don't exist or aren't yours; `deleted` counts only the expenses actually deleted. If any one of them can't be undone, none are deleted.
-- `month-breakdown`: this UTC month, or with `from` and `to` the period Expense Analytics' date filter chose (the same rules and 400s as `month-summary`, §4). It counts costs from every page (see §6, "Expenses" in Analytics). `restockCents` sums lines with an item, `runningCents` everything else (a restock whose item was deleted counts as running). `topRestockItems` lists up to 5 items, most spent first, ties by name. `previousTotalCents` is the spending in `[previousPeriodStart, periodStart)`: the whole of last month for this month (this month's is only so far), otherwise the same number of days just before the chosen period (Sep 1–Nov 30 compares with Jun 2–Aug 31). `largestExpense` is the period's costliest expense from any page (a market's table fee and extra expenses are two; `id` is the record's id on its own page), each converted to the account's currency first (the later one, then the higher id, on a tie); `null` with no expenses.
+- `month-breakdown`: this UTC month, or with `from` and `to` the period Expense Analytics' date filter chose (the same rules and 400s as `month-summary`, §4). It counts costs from every page (see §6, "Expenses" in Analytics). `restockCents` sums lines with an item, `runningCents` everything else (a restock whose item was deleted counts as running). `topRestockItems` lists up to 5 items, most spent first, ties by name. `previousTotalCents` is the spending in `[previousPeriodStart, periodStart)`: the whole of last month for this month (this month's is only so far), otherwise the same number of days just before the chosen period (Sep 1–Nov 30 compares with Jun 2–Aug 31). `largestExpense` is the period's costliest expense from any page (a market's table fee and extra expenses are two; `id` is the record's id on its own page), each converted to the account's currency first (the later one, then the higher id, on a tie); `null` with no expenses. `tag`, repeatable, counts only costs whose first tag is one of those (`"Untagged"` for none), in the period and the one compared, as Expense Analytics' tag filter chose (the same rules as `expense-trends`, §6).
 
 ### 5.1 Expense tags: `/api/expense-tags`
 

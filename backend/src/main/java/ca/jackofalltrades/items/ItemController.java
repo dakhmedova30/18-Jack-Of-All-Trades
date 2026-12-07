@@ -77,8 +77,11 @@ public class ItemController {
             @Min(value = 1, message = "Must be at least 1")
             @Max(value = 365, message = "Must be at most 365") Integer days,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return itemService.insights(days, from, to);
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            // Repeat for several: only those channels' sales count as selling.
+            @RequestParam(required = false)
+            List<@Min(value = 1, message = "Must be at least 1") Integer> channelId) {
+        return itemService.insights(days, from, to, channelId);
     }
 
     @GetMapping("/low-stock")

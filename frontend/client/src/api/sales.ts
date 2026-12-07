@@ -7,7 +7,7 @@ import type {
   SalesMonthSummary,
   SortOrder,
 } from '../types';
-import { apiRequest } from './http';
+import { apiRequest, periodQuery } from './http';
 
 export interface ListSalesParams {
   page: number;
@@ -55,10 +55,14 @@ export function listSales({
 /**
  * The sale count, average sale and largest sale for `period` (both days included), or for this
  * calendar month without one.
+ *
+ * @param channelIds Only these channels' sales count; all of them without.
  */
-export function getSalesMonthSummary(period?: DateRange): Promise<SalesMonthSummary> {
-  const query = period ? `?${new URLSearchParams({ from: period.from, to: period.to })}` : '';
-  return apiRequest(`/sales/month-summary${query}`);
+export function getSalesMonthSummary(
+  period?: DateRange,
+  channelIds?: number[],
+): Promise<SalesMonthSummary> {
+  return apiRequest(`/sales/month-summary${periodQuery(period, { channelId: channelIds })}`);
 }
 
 export function createSale(input: SaleInput): Promise<Sale> {
