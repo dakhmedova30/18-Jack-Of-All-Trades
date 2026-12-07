@@ -19,11 +19,12 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-/** The demo account's sample data: added once, only to an empty business, and only to that business. */
+/** The demo account's sample data: added once, only where the business has none, and only to that business. */
 class DemoSampleDataTest extends PostgresTestBase {
 
     private static final int ITEMS = 8;
-    private static final int SALES = 20;
+    /** 20 plus 3 at a market, 1 for a commission and 1 in a miscellaneous group. */
+    private static final int SALES = 25;
     /** 6 restocks and 6 plain costs. */
     private static final int EXPENSES = 12;
 
@@ -52,16 +53,27 @@ class DemoSampleDataTest extends PostgresTestBase {
         assertThat(count("expenses", businessId)).as("expenses").isEqualTo(expenses);
     }
 
+    /** Discounts, markets, commissions, miscellaneous groups and online shop expenses. */
+    private void expectSectionCounts(int businessId, int discounts, int markets, int commissions, int misc,
+            int onlineExpenses) {
+        assertThat(count("discounts", businessId)).as("discounts").isEqualTo(discounts);
+        assertThat(count("markets", businessId)).as("markets").isEqualTo(markets);
+        assertThat(count("commissions", businessId)).as("commissions").isEqualTo(commissions);
+        assertThat(count("miscellaneous_records", businessId)).as("miscellaneous").isEqualTo(misc);
+        assertThat(count("online_expenses", businessId)).as("online expenses").isEqualTo(onlineExpenses);
+    }
+
     @Test
     void fillsAnEmptyBusinessThroughTheServices() throws Exception {
         Cookie cookie = registerAndLogin();
         int businessId = businessId(cookie);
 
-        assertThat(sampleData.addIfEmpty(businessId)).isTrue();
+        assertThat(sampleData.addWhereEmpty(businessId)).isTrue();
         // It acted as the business only while seeding (checked before MockMvc resets the context).
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
 
         expectCounts(businessId, ITEMS, SALES, EXPENSES);
+        expectSectionCounts(businessId, 4, 3, 2, 1, 3);
         // Restocks added stock and sales took it, and nothing went below zero.
         assertThat(jdbcClient.sql("SELECT min(quantity) FROM items WHERE business_id = :b")
                 .param("b", businessId).query(Integer.class).single()).isGreaterThanOrEqualTo(0);
@@ -79,14 +91,39 @@ class DemoSampleDataTest extends PostgresTestBase {
     void addsNothingTheSecondTime() throws Exception {
         int businessId = businessId(registerAndLogin());
 
-        assertThat(sampleData.addIfEmpty(businessId)).isTrue();
-        assertThat(sampleData.addIfEmpty(businessId)).isFalse();
+        assertThat(sampleData.addWhereEmpty(businessId)).isTrue();
+        assertThat(sampleData.addWhereEmpty(businessId)).isFalse();
 
         expectCounts(businessId, ITEMS, SALES, EXPENSES);
+        expectSectionCounts(businessId, 4, 3, 2, 1, 3);
     }
 
     @Test
-    void leavesABusinessThatHasItemsAlone() throws Exception {
+    void fillsTheSectionsLinkedToTheSampleProducts() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int businessId = businessId(cookie);
+
+        sampleData.addWhereEmpty(businessId);
+
+        // The past market has three sales, one with the prints deal (3 prints, 1 free) and one with a tip.
+        mockMvc.perform(get("/api/markets").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name == 'Spring Craft Fair')].salesCount").value(3))
+                .andExpect(jsonPath("$[?(@.name == 'Spring Craft Fair')].tipsCents").value(500));
+        assertThat(jdbcClient.sql("""
+                        SELECT -sum(si.total_cents) FROM sale_items si JOIN sales s ON s.id = si.sale_id
+                        WHERE s.business_id = :b AND si.kind = 'DISCOUNT'
+                        """).param("b", businessId).query(Integer.class).single()).isEqualTo(1800);
+        mockMvc.perform(get("/api/commissions").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name == 'Pet portrait for Sam')].salesCount").value(1));
+        mockMvc.perform(get("/api/miscellaneous").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].salesCount").value(1));
+    }
+
+    @Test
+    void fillsOnlyTheEmptySectionsOfABusinessThatHasData() throws Exception {
         Cookie cookie = registerAndLogin();
         int businessId = businessId(cookie);
         mockMvc.perform(post("/api/items").cookie(cookie)
@@ -95,10 +132,23 @@ class DemoSampleDataTest extends PostgresTestBase {
                                 {"name": "Mug", "quantity": 3, "unitPriceCents": 1200}
                                 """))
                 .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/markets").cookie(cookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "My market", "startDate": "2026-06-01", "endDate": "2026-06-01",
+                                 "tableFeeCents": 0, "extraExpensesCents": 0, "currency": "CAD",
+                                 "status": "ACCEPTED", "going": "YES"}
+                                """))
+                .andExpect(status().isCreated());
 
-        assertThat(sampleData.addIfEmpty(businessId)).isFalse();
+        assertThat(sampleData.addWhereEmpty(businessId)).isTrue();
 
-        expectCounts(businessId, 1, 0, 0);
+        // No sample items, and the commission sale needs one, so only the miscellaneous sale (of
+        // one-time items) is recorded; the owner's item and market are untouched.
+        expectCounts(businessId, 1, 1, 0);
+        expectSectionCounts(businessId, 4, 1, 2, 1, 3);
+        assertThat(jdbcClient.sql("SELECT quantity FROM items WHERE business_id = :b")
+                .param("b", businessId).query(Integer.class).single()).isEqualTo(3);
     }
 
     @Test
@@ -106,10 +156,11 @@ class DemoSampleDataTest extends PostgresTestBase {
         int seeded = businessId(registerAndLogin());
         int other = businessId(registerAndLogin());
 
-        sampleData.addIfEmpty(seeded);
+        sampleData.addWhereEmpty(seeded);
 
         expectCounts(seeded, ITEMS, SALES, EXPENSES);
         expectCounts(other, 0, 0, 0);
+        expectSectionCounts(other, 0, 0, 0, 0, 0);
     }
 
     @Test
@@ -118,7 +169,7 @@ class DemoSampleDataTest extends PostgresTestBase {
         Instant monthStart = Instant.parse("2026-03-01T00:00:00Z");
         Instant now = monthStart.plusSeconds(30);
 
-        sampleData.addIfEmpty(businessId, now);
+        sampleData.addWhereEmpty(businessId, now);
 
         assertThat(countBetween(businessId, monthStart, now, """
                 SELECT count(*) FROM sales WHERE business_id = :b AND sold_at BETWEEN :from AND :to

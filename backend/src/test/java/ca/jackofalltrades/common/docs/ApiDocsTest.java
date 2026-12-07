@@ -70,7 +70,12 @@ class ApiDocsTest extends PostgresTestBase {
     void endpointsAreGroupedUnderReadableTags() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(jsonPath("$.paths['/api/items'].get.tags[0]").value("Inventory"))
-                .andExpect(jsonPath("$.paths['/api/auth/login'].post.tags[0]").value("Account"));
+                .andExpect(jsonPath("$.paths['/api/auth/login'].post.tags[0]").value("Account"))
+                .andExpect(jsonPath("$.paths['/api/markets'].get.tags[0]").value("In-Person Markets"))
+                .andExpect(jsonPath("$.paths['/api/online-shop/months'].get.tags[0]").value("Online Shop"))
+                .andExpect(jsonPath("$.paths['/api/commissions'].get.tags[0]").value("Commissions"))
+                .andExpect(jsonPath("$.paths['/api/miscellaneous'].get.tags[0]").value("Miscellaneous"))
+                .andExpect(jsonPath("$.paths['/api/discounts'].get.tags[0]").value("Discounts & Charges"));
     }
 
     @Test
