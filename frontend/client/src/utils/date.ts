@@ -36,6 +36,25 @@ export function dateInputValueToIso(value: string): string | null {
   return date.toISOString();
 }
 
+/**
+ * The latest date a sale or expense can have: a year from today (UTC), as the server checks, so
+ * a mistyped year is caught. A year after Feb 29 is Feb 28, as on the server.
+ */
+export function latestRecordDate(now = new Date()): string {
+  const year = now.getUTCFullYear() + 1;
+  const month = now.getUTCMonth();
+  const date = new Date(Date.UTC(year, month, now.getUTCDate()));
+  const fitted = date.getUTCMonth() === month ? date : new Date(Date.UTC(year, month + 1, 0));
+  return fitted.toISOString().slice(0, 10);
+}
+
+/** What's wrong with a sale or expense date ("YYYY-MM-DD"), or null if it's fine. */
+export function recordDateError(value: string, now = new Date()): string | null {
+  if (!dateInputValueToIso(value)) return 'Pick a date';
+  if (value > latestRecordDate(now)) return 'Pick a date no more than a year from today';
+  return null;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** True for a real calendar date written "YYYY-MM-DD" ("2026-02-30" is not). */

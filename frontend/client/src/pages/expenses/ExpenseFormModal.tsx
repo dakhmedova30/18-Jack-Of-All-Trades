@@ -9,7 +9,12 @@ import { PlusIcon, TrashIcon } from '../../components/icons';
 import { DescriptionRow } from '../../components/DescriptionRow';
 import { Select } from '../../components/Select';
 import { SelectWithAddRow } from '../../components/SelectWithAddRow';
-import { dateInputValueToIso, isoToDateInputValue } from '../../utils/date';
+import {
+  dateInputValueToIso,
+  isoToDateInputValue,
+  latestRecordDate,
+  recordDateError,
+} from '../../utils/date';
 import { describeLines } from '../../utils/describeLines';
 import {
   centsToInputValue,
@@ -195,8 +200,9 @@ export function ExpenseFormModal({ expense, onCancel, onSubmit }: ExpenseFormMod
   );
 
   function validate(): ExpenseInput | null {
-    const incurredAt = dateInputValueToIso(date);
-    setDateError(incurredAt ? null : 'Pick a date');
+    const dateProblem = recordDateError(date);
+    const incurredAt = dateProblem ? null : dateInputValueToIso(date);
+    setDateError(dateProblem);
     setTagError(tag ? null : 'Pick a tag');
 
     const errors: Record<string, string> = {};
@@ -516,6 +522,7 @@ export function ExpenseFormModal({ expense, onCancel, onSubmit }: ExpenseFormMod
             <input
               id="expense-date"
               type="date"
+              max={latestRecordDate()}
               value={date}
               onChange={(event) => {
                 setHasUnsavedInput(true);

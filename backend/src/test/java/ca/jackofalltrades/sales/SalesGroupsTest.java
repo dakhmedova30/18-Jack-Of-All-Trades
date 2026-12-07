@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import ca.jackofalltrades.PostgresTestBase;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -201,5 +203,33 @@ class SalesGroupsTest extends PostgresTestBase {
         patchJson(cookie, "/api/markets/" + id, market.formatted("2026-10-01", ""))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.message").value("End date can't be before the start date"));
+    }
+
+    @Test
+    void salesAndExpensesCanBeDatedAtMostAYearAhead() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        int item = item(business);
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        String tooFar = today.plusYears(1).plusDays(1).toString();
+        String sale = """
+                {"soldAt":"%sT12:00:00Z","channelId":%d,"items":[{"itemId":%d,"quantity":1}]}
+                """;
+
+        postJson(cookie, "/api/sales", sale.formatted(tooFar, channel(business, "Online"), item))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].field").value("soldAt"))
+                .andExpect(jsonPath("$.error.details[0].message").value("Date can't be more than a year from today"));
+        postJson(cookie, "/api/expenses", """
+                {"incurredAt":"%sT12:00:00Z","items":[{"description":"Booth","quantity":1,"unitCostCents":100}]}
+                """.formatted(tooFar))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].field").value("incurredAt"));
+        int misc = createdId(postJson(cookie, "/api/miscellaneous", "{\"name\":\"Other\"}"));
+        postJson(cookie, "/api/miscellaneous/" + misc + "/expenses", expense().replace("2026-10-15", tooFar))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].field").value("spentOn"));
+
+        createdId(postJson(cookie, "/api/sales", sale.formatted(today.plusYears(1), channel(business, "Online"), item)));
     }
 }

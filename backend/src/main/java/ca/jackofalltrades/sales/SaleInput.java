@@ -1,5 +1,6 @@
 package ca.jackofalltrades.sales;
 
+import ca.jackofalltrades.common.api.AtMostAYearAhead;
 import ca.jackofalltrades.common.api.IsoOffsetDateTime;
 import ca.jackofalltrades.common.api.Tags;
 import jakarta.validation.Valid;
@@ -20,6 +21,7 @@ import java.util.List;
 public record SaleInput(
         @NotNull(message = "Required")
         @IsoOffsetDateTime
+        @AtMostAYearAhead
         String soldAt,
 
         @NotNull(message = "Required")

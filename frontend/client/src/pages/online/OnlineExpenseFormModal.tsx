@@ -11,6 +11,7 @@ import {
   type OnlineExpense,
   type OnlineExpenseInput,
 } from '../../types';
+import { latestRecordDate, recordDateError } from '../../utils/date';
 import { centsToInputValue, MAX_AMOUNT_CENTS, parseDollarsToCents } from '../../utils/money';
 
 interface OnlineExpenseFormModalProps {
@@ -74,7 +75,8 @@ export function OnlineExpenseFormModal({
 
   function buildInput(): OnlineExpenseInput | null {
     const found: Errors = {};
-    if (!spentOn) found.spentOn = 'Pick a date';
+    const dateProblem = recordDateError(spentOn);
+    if (dateProblem) found.spentOn = dateProblem;
     const cents = parseDollarsToCents(amount);
     if (cents === null || cents < 0 || cents > MAX_AMOUNT_CENTS) {
       found.amount = 'Enter a number like 25 or 25.50';
@@ -138,6 +140,7 @@ export function OnlineExpenseFormModal({
           <input
             id="online-expense-date"
             type="date"
+            max={latestRecordDate()}
             value={spentOn}
             aria-invalid={errors.spentOn ? true : undefined}
             aria-describedby={errors.spentOn ? 'online-expense-date-error' : undefined}

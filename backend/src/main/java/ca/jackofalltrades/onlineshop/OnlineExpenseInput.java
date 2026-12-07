@@ -1,5 +1,6 @@
 package ca.jackofalltrades.onlineshop;
 
+import ca.jackofalltrades.common.api.AtMostAYearAhead;
 import ca.jackofalltrades.common.api.Tags;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -12,7 +13,7 @@ import java.util.List;
 
 /** {@code POST /api/online-shop/expenses} and {@code PATCH .../{id}} body; PATCH replaces the whole entry. */
 public record OnlineExpenseInput(
-        @NotNull(message = "Required") LocalDate spentOn,
+        @NotNull(message = "Required") @AtMostAYearAhead LocalDate spentOn,
 
         @Size(max = 200, message = "Description must be at most 200 characters")
         String description,

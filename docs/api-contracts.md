@@ -366,7 +366,7 @@ were recorded in different currencies.
 
 | `SaleInput` field | Rules |
 | --- | --- |
-| `soldAt` | Required; ISO-8601 timestamp with an offset |
+| `soldAt` | Required; ISO-8601 timestamp with an offset, no more than a year from today (UTC): `Date can't be more than a year from today` |
 | `channelId` | Required; one of your channels (§4.1) |
 | `description` | Optional; ≤ 200 characters, trimmed; default `""`. Blank → the server writes it from the lines: `"Flower Print x 2, Flower Keychain x 1"` (cut to 200 characters with `…`) |
 | `tags` | As for items; default `[]` |
@@ -478,7 +478,7 @@ The shop's sales are ordinary sales on the channel chosen as the Online Shop cha
 { "spentOn": "2026-11-17", "description": "Shipping supplies", "category": "shipping", "amountCents": 2250, "currency": "CAD", "tags": [] }
 ```
 
-- `OnlineExpenseInput`: `spentOn` (date) and `amountCents` (0–999,999,999) and `currency` are required; `description` ≤ 200 and `category` ≤ 60 characters, default `""`; `tags` as for items.
+- `OnlineExpenseInput`: `spentOn` (date, no more than a year from today, as a sale's `soldAt`) and `amountCents` (0–999,999,999) and `currency` are required; `description` ≤ 200 and `category` ≤ 60 characters, default `""`; `tags` as for items.
 - Deleting a month deletes that month's online sales (putting their stock back) and online expenses. Months are UTC calendar months.
 
 ### 4.4 Commissions: `/api/commissions`
@@ -645,7 +645,7 @@ source and display currencies, and line totals for the grouped expense views.
 
 | `ExpenseInput` field | Rules |
 | --- | --- |
-| `incurredAt` | Required; ISO-8601 timestamp with an offset |
+| `incurredAt` | Required; ISO-8601 timestamp with an offset, no more than a year from today (UTC), as a sale's `soldAt` |
 | `currency` | Optional on older clients; one of CAD, USD, EUR, GBP or AUD; defaults to the account currency |
 | `description` | Optional; ≤ 200 characters, trimmed; default `""`. Blank → the server writes it from the lines: `"Flower Print x 200, Shipping x 1"` (cut to 200 characters with `…`) |
 | `tags` | As for items; default `[]`. The form offers the business's expense tags (§5.1), but any tag is accepted |

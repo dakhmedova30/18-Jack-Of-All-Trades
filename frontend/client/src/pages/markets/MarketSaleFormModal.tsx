@@ -15,7 +15,12 @@ import {
   type Sale,
   type SaleInput,
 } from '../../types';
-import { dateInputValueToIso, isoToDateInputValue } from '../../utils/date';
+import {
+  dateInputValueToIso,
+  isoToDateInputValue,
+  latestRecordDate,
+  recordDateError,
+} from '../../utils/date';
 import {
   centsToInputValue,
   formatCents,
@@ -256,8 +261,9 @@ export function MarketSaleFormModal({
   }
 
   function validate(): SaleInput | null {
-    const soldAt = dateInputValueToIso(date);
-    setDateError(soldAt ? null : 'Pick a date');
+    const dateProblem = recordDateError(date);
+    const soldAt = dateProblem ? null : dateInputValueToIso(date);
+    setDateError(dateProblem);
 
     let tipCents: number | null = null;
     if (tip.trim() !== '') {
@@ -373,6 +379,7 @@ export function MarketSaleFormModal({
           <input
             id="market-sale-date"
             type="date"
+            max={latestRecordDate()}
             value={date}
             aria-invalid={dateError ? true : undefined}
             aria-describedby={dateError ? 'market-sale-date-error' : undefined}
