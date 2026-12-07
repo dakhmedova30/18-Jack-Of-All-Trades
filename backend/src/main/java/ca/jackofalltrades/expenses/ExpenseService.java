@@ -15,6 +15,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Business rules for expenses (contract §5). The business id always comes from CurrentBusiness.
  *
  * <p>A line that names an item restocks it: recording adds the quantity to stock, and editing
- * or deleting takes it back out first, the mirror image of SaleService. Each write is one
+ * or deleting takes it back out first, the mirror image of SaleService. A write is rejected only
+ * if it would leave an item with less than zero in stock. Each write is one
  * transaction, and locks the expense row first, then the items it touches in id order (see
  * ExpenseRepository), so an expense can't be undone twice and writes can't deadlock.
  */
@@ -107,7 +109,11 @@ public class ExpenseService {
         return ExpenseResponse.from(expenses.saveAndFlush(expense));
     }
 
-    /** PATCH: takes the old restocks back out of stock, then applies the new input as if recording it. */
+    /**
+     * PATCH: takes the old restocks back out of stock, then applies the new input as if recording
+     * it. Only the net change has to be in stock, so a restock whose units were partly sold can
+     * still be edited as long as the new quantity covers what was sold.
+     */
     @Transactional
     public ExpenseResponse replace(int id, ExpenseInput input) {
         Integer businessId = currentBusiness.id();
@@ -117,10 +123,12 @@ public class ExpenseService {
         Set<Integer> touched = new LinkedHashSet<>(lineItemIds(List.of(expense)));
         touched.addAll(itemIds(input.items()));
         Map<Integer, Item> locked = lockItems(businessId, touched);
+        Map<Integer, Integer> stockBefore = stockOf(locked);
 
         undoRestocks(expense, locked);
         apply(expense, input, locked,
                 input.currency() == null ? expense.getOriginalCurrency() : input.currency());
+        requireStockLeft(locked, stockBefore);
         return ExpenseResponse.from(expenses.saveAndFlush(expense));
     }
 
@@ -130,7 +138,9 @@ public class ExpenseService {
         Expense expense = expenses.findLockedByIdAndBusinessId(id, businessId)
                 .orElseThrow(() -> new NotFoundException("Expense", id));
         Map<Integer, Item> locked = lockItems(businessId, lineItemIds(List.of(expense)));
+        Map<Integer, Integer> stockBefore = stockOf(locked);
         undoRestocks(expense, locked);
+        requireStockLeft(locked, stockBefore);
         expenses.delete(expense);
     }
 
@@ -143,10 +153,12 @@ public class ExpenseService {
         Integer businessId = currentBusiness.id();
         List<Expense> found = expenses.findLockedByIdInAndBusinessIdOrderByIdAsc(new LinkedHashSet<>(ids), businessId);
         Map<Integer, Item> locked = lockItems(businessId, lineItemIds(found));
+        Map<Integer, Integer> stockBefore = stockOf(locked);
         for (Expense expense : found) {
             undoRestocks(expense, locked);
             expenses.delete(expense);
         }
+        requireStockLeft(locked, stockBefore);
         return found.size();
     }
 
@@ -208,22 +220,36 @@ public class ExpenseService {
 
     /**
      * Takes each restock back out of stock, as the demo's undoLines. Lines whose item was deleted
-     * (itemId null) are skipped. If the restocked units have since been sold, the undo would take
-     * stock below zero, so the whole request is rejected.
+     * (itemId null) are skipped. Stock may dip below zero here; {@link #requireStockLeft} checks
+     * the result once the whole write is done.
      */
     private static void undoRestocks(Expense expense, Map<Integer, Item> locked) {
         for (ExpenseLine line : expense.getLines()) {
             Item item = line.getItemId() == null ? null : locked.get(line.getItemId());
-            if (item == null) {
-                continue;
+            if (item != null) {
+                adjustStock(item, -line.getQuantity());
             }
-            if (item.getQuantity() < line.getQuantity()) {
-                throw new BadRequestException("Can't undo the restock of \"" + item.getName() + "\": only "
-                        + item.getQuantity() + " in stock, need to remove " + line.getQuantity()
-                        + " (some may have already been sold)");
-            }
-            adjustStock(item, -line.getQuantity());
         }
+    }
+
+    private static Map<Integer, Integer> stockOf(Map<Integer, Item> locked) {
+        return locked.values().stream().collect(Collectors.toMap(Item::getId, Item::getQuantity));
+    }
+
+    /**
+     * Rejects the write if it left any item below zero in stock: it takes back restocked units
+     * that have since been sold. Throwing rolls back the whole transaction.
+     */
+    private static void requireStockLeft(Map<Integer, Item> locked, Map<Integer, Integer> stockBefore) {
+        locked.values().stream()
+                .filter(item -> item.getQuantity() < 0)
+                .min(Comparator.comparing(Item::getId))
+                .ifPresent(item -> {
+                    int before = stockBefore.get(item.getId());
+                    throw new BadRequestException("Can't undo the restock of \"" + item.getName() + "\": only "
+                            + before + " in stock, need to remove " + (before - item.getQuantity())
+                            + " (some may have already been sold)");
+                });
     }
 
     private static void adjustStock(Item item, int delta) {
