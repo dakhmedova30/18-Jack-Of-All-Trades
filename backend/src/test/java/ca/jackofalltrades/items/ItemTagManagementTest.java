@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ca.jackofalltrades.PostgresTestBase;
+import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -66,6 +67,37 @@ class ItemTagManagementTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.data[?(@.name == 'Candle')].tags.length()", contains(1)));
     }
 
+    private int discount(Cookie cookie, String appliesTo) throws Exception {
+        String body = mockMvc.perform(post("/api/discounts").cookie(cookie).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Sale\", \"appliesTo\": \"%s\", \"kind\": \"SOLID\", "
+                                .formatted(appliesTo) + "\"valueType\": \"PERCENT\", \"value\": 10}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.id");
+    }
+
+    @Test
+    void renamingATagKeepsItsDiscountsApplying() throws Exception {
+        Cookie mine = registerAndLogin();
+        Cookie theirs = registerAndLogin();
+        item(mine, "Candle", "[\"home\", \"gift\"]");
+        item(theirs, "Soap", "[\"home\"]");
+        int homeDiscount = discount(mine, "home");
+        int giftDiscount = discount(mine, "gift");
+        int theirDiscount = discount(theirs, "home");
+
+        mockMvc.perform(put("/api/items/tags").param("name", "home").cookie(mine)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"  house  \"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/discounts/" + homeDiscount).cookie(mine))
+                .andExpect(jsonPath("$.appliesTo").value("house"));
+        mockMvc.perform(get("/api/discounts/" + giftDiscount).cookie(mine))
+                .andExpect(jsonPath("$.appliesTo").value("gift"));
+        mockMvc.perform(get("/api/discounts/" + theirDiscount).cookie(theirs))
+                .andExpect(jsonPath("$.appliesTo").value("home"));
+    }
+
     @Test
     void renameValidatesTheNameAndNeedsAnExistingTag() throws Exception {
         Cookie cookie = registerAndLogin();
@@ -89,11 +121,15 @@ class ItemTagManagementTest extends PostgresTestBase {
         item(cookie, "Candle", "[\"home\", \"gift\"]");
         item(cookie, "Soap", "[\"home\"]");
 
+        int homeDiscount = discount(cookie, "home");
+
         mockMvc.perform(delete("/api/items/tags").param("name", "home").cookie(cookie))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/items/tags").cookie(cookie))
                 .andExpect(jsonPath("$[*].name", contains("gift")));
+        mockMvc.perform(get("/api/discounts/" + homeDiscount).cookie(cookie))
+                .andExpect(jsonPath("$.appliesTo").value("home"));
         mockMvc.perform(get("/api/items").cookie(cookie)).andExpect(jsonPath("$.total").value(2));
         mockMvc.perform(delete("/api/items/tags").param("name", "home").cookie(cookie))
                 .andExpect(status().isNotFound());

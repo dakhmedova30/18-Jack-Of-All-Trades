@@ -8,6 +8,7 @@ import ca.jackofalltrades.common.api.NotFoundException;
 import ca.jackofalltrades.common.api.Paginated;
 import ca.jackofalltrades.common.api.UtcPeriod;
 import ca.jackofalltrades.common.security.CurrentBusiness;
+import ca.jackofalltrades.discounts.DiscountService;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -31,14 +32,17 @@ public class ItemService {
     private final CurrentBusiness currentBusiness;
     private final BusinessRepository businesses;
     private final ItemPhotoRepository photos;
+    private final DiscountService discounts;
 
     public ItemService(
             ItemRepository items,
             ItemQueries queries,
             CurrentBusiness currentBusiness,
             BusinessRepository businesses,
-            ItemPhotoRepository photos) {
+            ItemPhotoRepository photos,
+            DiscountService discounts) {
         this.photos = photos;
+        this.discounts = discounts;
         this.businesses = businesses;
         this.items = items;
         this.queries = queries;
@@ -50,20 +54,27 @@ public class ItemService {
         return queries.tagCounts(currentBusiness.id());
     }
 
-    /** Renames the tag on every item that has it; 404 if no item does. */
+    /**
+     * Renames the tag on every item that has it, and on the discounts that apply to it; 404 if
+     * no item has it.
+     */
     @Transactional
     public ItemTagCount renameTag(String oldName, String newName) {
         int businessId = currentBusiness.id();
         if (queries.renameTag(businessId, oldName, newName) == 0) {
             throw new NotFoundException("Tag", oldName);
         }
+        discounts.renameAppliesTo(oldName, newName);
         return queries.tagCounts(businessId).stream()
                 .filter(tag -> tag.name().equals(newName))
                 .findFirst()
                 .orElseThrow();
     }
 
-    /** Removes the tag from every item that has it; 404 if no item does. */
+    /**
+     * Removes the tag from every item that has it; 404 if no item does. Discounts for the tag
+     * keep it, and apply again once an item has it.
+     */
     @Transactional
     public void removeTag(String name) {
         if (queries.removeTag(currentBusiness.id(), name) == 0) {
