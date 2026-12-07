@@ -30,7 +30,7 @@ password: ChangeMe123!
 ## Contents
 
 - **Using the app:** [Core Workflows](#core-workflows-what-to-try), [CSV Import and Export](#csv-import-and-export), [Screenshots](#screenshots), [Non-Functional Requirements](#non-functional-requirements)
-- **Developing it:** [Prerequisites](#prerequisites), [Setup](#setup), [Running tests](#running-tests), [Project structure](#project-structure), [API](#api), [Configuration](#configuration)
+- **Developing it:** [Prerequisites](#prerequisites), [Setup](#setup), [Running tests](#running-tests), [Project structure](#project-structure), [Adding a feature](#adding-a-feature), [API](#api), [Configuration](#configuration), [Troubleshooting](#troubleshooting)
 - **Running and handing it over:** [Deploying to Render](#deploying-to-render), [Environments and releases](#environments-and-releases), [Handoff and Maintenance](#handoff-and-maintenance), [Next steps](#next-steps)
 - **Background:** [Pull requests and code style](#deployment-and-github-workflow), [Project History](#project-history), [License](#licenses)
 
@@ -295,6 +295,19 @@ docs/
 
 Each feature follows the same layers: **controllers** handle HTTP only, **services** hold business rules, and **repositories** (plus `*Queries` classes for reports) read and write the database. The core features (items, sales, expenses, analytics, public profiles) keep all their SQL there. The sales-category features added after D4 (`MarketService`, `OnlineShopService`, `CommissionService`, `MiscellaneousService`, `DiscountService`) and a few small services (`ChannelService`, `ExpenseTagService`, `NotificationService`, `CurrencyChangeService`, `AccountSecurityService`) run their queries with `JdbcClient` directly. A new feature should copy an existing one, e.g. `backend/src/main/java/ca/jackofalltrades/items`, and should be added to `docs/api-contracts.md` and tagged for Swagger UI to keep the docs accurate.
 
+### Adding a feature
+
+A worked path for a new area, e.g. "suppliers". Copy the closest existing feature at each step; `expensetags` is a small, complete example.
+
+1. **Database:** add `backend/src/main/resources/db/migration/V<yyyymmdd>_<n>__<what>.sql`. A table of business records gets a `business_id` column, so every query can be limited to one business.
+2. **Backend package:** `backend/src/main/java/ca/jackofalltrades/<feature>/` with a controller (HTTP only, `@Tag` for Swagger UI), a service (rules; it gets the business from `CurrentBusiness`, never from the request), a repository or `*Queries` class (SQL with named parameters), and request/response records with validation annotations. Throw `BadRequestException` or `NotFoundException` from `common/api` so errors keep the shared shape.
+3. **Backend tests:** a class in `backend/src/test/java/ca/jackofalltrades/<feature>/` that extends `PostgresTestBase`, including a test that another business gets a 404.
+4. **API docs:** add the endpoints to `docs/api-contracts.md` and the main ones to the [API](#api) table.
+5. **Frontend data:** the types in `frontend/client/src/types.ts`, fetch functions in `src/api/<feature>.ts` (built on `apiRequest`), and a hook in `src/hooks/` if more than one page loads it.
+6. **Frontend page:** `src/pages/<feature>/<Feature>Page.tsx` using the shared `Toolbar`, `Modal` and `Pagination`; add its route in `src/App.tsx` (inside the `AppLayout` routes) and its sidebar link in `src/components/sidebarNavItems.ts`.
+7. **Frontend tests:** a `*.test.tsx` next to the page (see `src/test/fixtures.ts` for sample records), and an end-to-end test in `frontend/e2e/tests/` for the main flow.
+8. **Docs:** a step in [Core Workflows](#core-workflows-what-to-try), then a pull request as in [Deployment and GitHub Workflow](#deployment-and-github-workflow).
+
 ### API
 
 See [`docs/api-contracts.md`](docs/api-contracts.md) for the authoritative, endpoint-by-endpoint spec, or the interactive docs below for every endpoint. The table below lists the main ones.
@@ -406,6 +419,20 @@ Vite reads `frontend/client/.env` by itself when `npm run dev` or `npm run build
 | Variable              | Required | Description                                                                              |
 | --------------------- | -------- | ---------------------------------------------------------------------------------------- |
 | `VITE_SUPPORT_EMAIL`  | No       | Support address shown on the Help page. Leave it empty to show a generic "ask the person who set up this app" line instead. Anything prefixed `VITE_` is visible in the browser, so never put secrets in client variables. |
+
+### Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| The backend build fails with "release version 25 not supported" | Your shell is using an older Java. Set `JAVA_HOME` to Java 25 as in [Prerequisites](#prerequisites), then check `java -version`. |
+| The backend stops with "Port 4000 was already in use" | Something else is on port 4000; stop it (`lsof -i :4000` shows what). Keep the backend on 4000, because the web app's dev server sends `/api` there. |
+| `docker compose up` says port 5433 is already allocated | Another Postgres is on 5433. Stop it, or point the backend at it with the `SPRING_DATASOURCE_*` variables ([Configuration](#configuration)). |
+| The app says "Database is unavailable, try again shortly" | Postgres isn't running or the `SPRING_DATASOURCE_*` values are wrong. Run `docker compose up -d` in `backend/`, or check the values. |
+| The demo account doesn't exist | Start the backend with `SPRING_PROFILES_ACTIVE=demo`. It only adds sample data to a demo account with no products. |
+| `./mvnw test` fails with "Could not find a valid Docker environment" | The backend tests start Postgres in Docker. Start Docker Desktop, OrbStack or colima and run them again. |
+| `npm install` warns about the engine, or Vite won't start | Node is older than 22.13. Run `nvm use` in `frontend/` (it reads `.nvmrc`) or install Node 22 or 24. |
+| `npm run e2e` says the browser executable doesn't exist | Run `npx playwright install chromium` once in `frontend/`. |
+| The shell commands fail on Windows | They're written for bash. Use Git Bash or WSL, and `mvnw.cmd` instead of `./mvnw` in Command Prompt. |
 
 ### Deploying to Render
 
