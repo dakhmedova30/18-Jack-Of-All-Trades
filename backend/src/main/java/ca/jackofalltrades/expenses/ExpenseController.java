@@ -3,7 +3,12 @@ package ca.jackofalltrades.expenses;
 import ca.jackofalltrades.common.api.Ids;
 import ca.jackofalltrades.common.api.Paginated;
 import ca.jackofalltrades.common.api.BadRequestException;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -11,6 +16,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.Arrays;
 import java.util.Map;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -79,12 +85,21 @@ public class ExpenseController {
     /**
      * A literal path, so Spring matches it before {@code /{id}}; "month-breakdown" is never parsed as an id.
      * This UTC month, or {@code from} to {@code to} (ISO dates, both included) as Analytics chose.
+     * {@code tag}, repeated for several, counts only costs with one of those first tags ("Untagged"
+     * for none), as Expense Analytics' charts do. Read from the request as sent: a
+     * {@code List<String>} parameter would split a single value on commas, and a tag can contain one.
      */
     @GetMapping("/month-breakdown")
+    // Read from the request below, so the API docs need telling about it.
+    @Parameter(name = "tag", in = ParameterIn.QUERY,
+            description = "Only costs with this first tag (\"Untagged\" for none); repeat for several",
+            array = @ArraySchema(schema = @Schema(type = "string")))
     public ExpenseMonthBreakdown monthBreakdown(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return expenseService.breakdown(from, to);
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            HttpServletRequest request) {
+        String[] tags = request.getParameterValues("tag");
+        return expenseService.breakdown(from, to, tags == null ? null : Arrays.asList(tags));
     }
 
     @GetMapping("/line-report")

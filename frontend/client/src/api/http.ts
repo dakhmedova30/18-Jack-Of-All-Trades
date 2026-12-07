@@ -1,3 +1,5 @@
+import type { DateRange } from '../types';
+
 export interface FieldError {
   field: string;
   message: string;
@@ -75,4 +77,24 @@ function toApiError(status: number, body: unknown): ApiError {
 
 export function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong';
+}
+
+/**
+ * `?from=…&to=…` for a period (without one, the server's default period), plus each of `filters`
+ * that is set, a list as the name repeated (`channelId=1&channelId=3`); nothing for none.
+ */
+export function periodQuery(
+  period?: DateRange,
+  filters: Record<string, readonly (string | number)[] | undefined> = {},
+): string {
+  const params = new URLSearchParams();
+  if (period) {
+    params.set('from', period.from);
+    params.set('to', period.to);
+  }
+  for (const [name, values] of Object.entries(filters)) {
+    for (const value of values ?? []) params.append(name, String(value));
+  }
+  const search = params.toString();
+  return search ? `?${search}` : '';
 }

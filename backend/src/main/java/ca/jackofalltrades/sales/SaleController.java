@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -68,12 +69,15 @@ public class SaleController {
     /**
      * A literal path, so Spring matches it before {@code /{id}}; "month-summary" is never parsed as an id.
      * This UTC month, or {@code from} to {@code to} (ISO dates, both included) as Analytics chose.
+     * {@code channelId}, repeated for several, counts only those channels' sales.
      */
     @GetMapping("/month-summary")
     public SalesMonthSummary monthSummary(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return saleService.summary(from, to);
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false)
+            List<@Min(value = 1, message = "Must be at least 1") Integer> channelId) {
+        return saleService.summary(from, to, channelId);
     }
 
     @GetMapping("/{id}")

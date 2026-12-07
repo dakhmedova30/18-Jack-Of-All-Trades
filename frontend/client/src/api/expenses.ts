@@ -8,7 +8,7 @@ import type {
   Paginated,
   SortOrder,
 } from '../types';
-import { apiRequest } from './http';
+import { apiRequest, periodQuery } from './http';
 
 export interface ListExpensesParams {
   page: number;
@@ -62,10 +62,14 @@ export function getExpense(id: number): Promise<Expense> {
 /**
  * The spending in `period` (both days included), split into restocks vs running costs and
  * compared with as many days just before; without one, this calendar month against last month.
+ *
+ * @param tags Only costs whose first tag ("Untagged" for none) is one of these count; all without.
  */
-export function getExpenseMonthBreakdown(period?: DateRange): Promise<ExpenseMonthBreakdown> {
-  const query = period ? `?${new URLSearchParams({ from: period.from, to: period.to })}` : '';
-  return apiRequest(`/expenses/month-breakdown${query}`);
+export function getExpenseMonthBreakdown(
+  period?: DateRange,
+  tags?: string[],
+): Promise<ExpenseMonthBreakdown> {
+  return apiRequest(`/expenses/month-breakdown${periodQuery(period, { tag: tags })}`);
 }
 
 export function createExpense(input: ExpenseInput): Promise<Expense> {

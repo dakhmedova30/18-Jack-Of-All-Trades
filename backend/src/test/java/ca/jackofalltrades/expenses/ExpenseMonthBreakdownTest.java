@@ -11,6 +11,7 @@ import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -156,6 +157,59 @@ class ExpenseMonthBreakdownTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.largestExpense.totalCents").value(160))
                 .andExpect(jsonPath("$.largestExpense.incurredAt").value("2025-10-20T00:00:00Z"))
                 .andExpect(jsonPath("$.topRestockItems[*].name", contains("Clay")));
+    }
+
+    @Test
+    void tagCountsOnlyCostsWithThatFirstTag() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        int clay = insertItem(business, "Clay");
+        tag(insertExpense(business, OffsetDateTime.parse("2025-10-03T12:00:00Z"), clay, 2, 50), "craft fair", "studio");
+        int rent = tag(insertExpense(business, OffsetDateTime.parse("2025-10-04T12:00:00Z"), null, 1, 250), "studio");
+        insertExpense(business, OffsetDateTime.parse("2025-10-06T12:00:00Z"), null, 1, 5);
+        tag(insertExpense(business, OffsetDateTime.parse("2025-09-20T12:00:00Z"), null, 1, 30), "craft fair");
+        tag(insertExpense(business, OffsetDateTime.parse("2025-09-21T12:00:00Z"), null, 1, 1000), "studio");
+        jdbcClient.sql("""
+                        INSERT INTO online_expenses (business_id, spent_on, amount_cents, tags)
+                        VALUES (:b, DATE '2025-10-05', 10, ARRAY['craft fair']);
+                        INSERT INTO markets (business_id, name, start_date, end_date, table_fee_cents, currency, tags)
+                        VALUES (:b, 'Fair', DATE '2025-10-20', DATE '2025-10-20', 80, 'CAD', ARRAY['craft fair']);
+                        """)
+                .param("b", business).update();
+        String from = "2025-10-01";
+        String to = "2025-10-31";
+
+        // Only costs whose FIRST tag is "craft fair": the clay restock, the online cost and the
+        // market's fee this period, and the Sep 20 cost in the period before.
+        mockMvc.perform(get("/api/expenses/month-breakdown").param("from", from).param("to", to)
+                        .param("tag", "craft fair").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.restockCents").value(50))
+                .andExpect(jsonPath("$.runningCents").value(90))
+                .andExpect(jsonPath("$.totalCents").value(140))
+                .andExpect(jsonPath("$.previousTotalCents").value(30))
+                .andExpect(jsonPath("$.largestExpense.description").value("Fair table fee"))
+                .andExpect(jsonPath("$.topRestockItems[*].name", contains("Clay")));
+        mockMvc.perform(get("/api/expenses/month-breakdown").param("from", from).param("to", to)
+                        .param("tag", "studio", "Untagged").cookie(cookie))
+                .andExpect(jsonPath("$.restockCents").value(0))
+                .andExpect(jsonPath("$.totalCents").value(255))
+                .andExpect(jsonPath("$.previousTotalCents").value(1000))
+                .andExpect(jsonPath("$.largestExpense.id").value(rent))
+                .andExpect(jsonPath("$.topRestockItems").isEmpty());
+        // Every cost without a tag filter, as before.
+        mockMvc.perform(get("/api/expenses/month-breakdown").param("from", from).param("to", to).cookie(cookie))
+                .andExpect(jsonPath("$.totalCents").value(395));
+    }
+
+    /** Sets an expense's tags, first one first; returns its id. */
+    private int tag(int expenseId, String... tags) {
+        // A Postgres array literal, since a Java array parameter would be expanded into a list.
+        String array = "{" + String.join(",", Arrays.stream(tags).map(tag -> '"' + tag + '"').toList()) + "}";
+        jdbcClient.sql("UPDATE expenses SET tags = CAST(:tags AS TEXT[]) WHERE id = :id")
+                .param("tags", array).param("id", expenseId)
+                .update();
+        return expenseId;
     }
 
     @Test

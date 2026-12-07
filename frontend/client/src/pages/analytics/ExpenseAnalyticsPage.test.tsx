@@ -286,7 +286,7 @@ describe('ExpenseAnalyticsPage charts', () => {
 
     const spent = await findPeriodCard('Spent');
     expect(await spent.findByText('500.00 CAD')).toBeInTheDocument();
-    expect(expenseApi.getExpenseMonthBreakdown).toHaveBeenLastCalledWith(DEFAULT_PERIOD);
+    expect(expenseApi.getExpenseMonthBreakdown).toHaveBeenLastCalledWith(DEFAULT_PERIOD, undefined);
     expect(await timeframeOf('Spent')).toHaveTextContent(/^Dec 1, 2025.*Nov 20, 2026$/);
 
     const filters = await screen.findByRole('complementary', { name: 'Filters' });
@@ -294,10 +294,10 @@ describe('ExpenseAnalyticsPage charts', () => {
       target: { value: '2026-10-01' },
     });
     expect(await spent.findByText('123.45 CAD')).toBeInTheDocument();
-    expect(expenseApi.getExpenseMonthBreakdown).toHaveBeenLastCalledWith({
-      from: '2026-10-01',
-      to: '2026-11-20',
-    });
+    expect(expenseApi.getExpenseMonthBreakdown).toHaveBeenLastCalledWith(
+      { from: '2026-10-01', to: '2026-11-20' },
+      undefined,
+    );
     expect(await timeframeOf('Where the money goes')).toHaveTextContent(/^Oct 1.*Nov 20, 2026$/);
   });
 
@@ -418,6 +418,27 @@ describe('ExpenseAnalyticsPage charts', () => {
       await userEvent.click(button);
       return { filters, button };
     }
+
+    it('narrows the cards to the ticked first tags too', async () => {
+      const user = userEvent.setup();
+      vi.mocked(analyticsApi.getExpenseTrends).mockResolvedValue(TWO_MONTHS);
+      // The server answers for whichever tags it's asked about.
+      vi.mocked(expenseApi.getExpenseMonthBreakdown).mockImplementation(async (_period, tags) => ({
+        ...FINISHED,
+        runningCents: tags?.join() === 'stock' ? 12345 : 50000,
+        totalCents: tags?.join() === 'stock' ? 12345 : 50000,
+      }));
+      render(<ExpenseAnalyticsPage />, { wrapper: Providers });
+      const spent = await findPeriodCard('Spent');
+      expect(await spent.findByText('500.00 CAD')).toBeInTheDocument();
+
+      await openTags();
+      await user.click(screen.getByRole('checkbox', { name: 'stock' }));
+      expect(await spent.findByText('123.45 CAD')).toBeInTheDocument();
+      expect(expenseApi.getExpenseMonthBreakdown).toHaveBeenLastCalledWith(DEFAULT_PERIOD, [
+        'stock',
+      ]);
+    });
 
     it('narrows the charts to the ticked first tags, and Reset unticks them', async () => {
       const user = userEvent.setup();

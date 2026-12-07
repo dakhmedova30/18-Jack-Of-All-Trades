@@ -10,6 +10,7 @@ import ca.jackofalltrades.discounts.DiscountResponse;
 import ca.jackofalltrades.discounts.DiscountService;
 import ca.jackofalltrades.common.api.BadRequestException;
 import ca.jackofalltrades.common.api.ConflictException;
+import ca.jackofalltrades.common.api.FilterChoices;
 import ca.jackofalltrades.common.api.NotFoundException;
 import ca.jackofalltrades.common.api.Paginated;
 import ca.jackofalltrades.common.api.UtcPeriod;
@@ -96,11 +97,14 @@ public class SaleService {
     /**
      * Sales Analytics' cards: the sale count, average and largest sale for {@code from} to
      * {@code to} (both included, UTC days), or for this UTC calendar month when neither is given.
+     *
+     * @param channelIds only these channels' sales count; null or empty for every channel
      */
     @Transactional(readOnly = true)
-    public SalesMonthSummary summary(LocalDate from, LocalDate to) {
+    public SalesMonthSummary summary(LocalDate from, LocalDate to, List<Integer> channelIds) {
         UtcPeriod period = UtcPeriod.chosenOrMonth(LocalDate.now(ZoneOffset.UTC), from, to);
-        return queries.periodSummary(currentBusiness.id(), period.start(), period.end(), accountCurrency());
+        return queries.periodSummary(currentBusiness.id(), period.start(), period.end(),
+                FilterChoices.ids(channelIds), accountCurrency());
     }
 
     @Transactional

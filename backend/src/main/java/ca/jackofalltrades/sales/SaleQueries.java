@@ -114,19 +114,29 @@ public class SaleQueries {
         return Paginated.of(data, page, pageSize, total);
     }
 
-    /** Sale count, revenue and the largest sale for sales in {@code [from, to)}, from merge-ui-mods' periodSummary. */
-    public SalesMonthSummary periodSummary(int businessId, Instant from, Instant to, String targetCurrency) {
+    /**
+     * Sale count, revenue and the largest sale for sales in {@code [from, to)}, from merge-ui-mods'
+     * periodSummary.
+     *
+     * @param channelIds only these channels' sales count; null for every channel
+     */
+    public SalesMonthSummary periodSummary(int businessId, Instant from, Instant to, List<Integer> channelIds,
+            String targetCurrency) {
         String perSale = """
                 WITH per_sale AS (
                   SELECT s.id, s.sold_at, s.currency, COALESCE(SUM(si.total_cents), 0) AS total_cents
                   FROM sales s LEFT JOIN sale_items si ON si.sale_id = s.id
                   WHERE s.business_id = :businessId AND s.sold_at >= :from AND s.sold_at < :to
+                """ + (channelIds == null ? "" : "    AND s.channel_id IN (:channelIds)\n") + """
                   GROUP BY s.id, s.currency)
                 """;
-        Map<String, Object> params = Map.of(
+        Map<String, Object> params = new HashMap<>(Map.of(
                 "businessId", businessId,
                 "from", OffsetDateTime.ofInstant(from, ZoneOffset.UTC),
-                "to", OffsetDateTime.ofInstant(to, ZoneOffset.UTC));
+                "to", OffsetDateTime.ofInstant(to, ZoneOffset.UTC)));
+        if (channelIds != null) {
+            params.put("channelIds", channelIds);
+        }
 
         long count = jdbcClient.sql(perSale + "SELECT COUNT(*) FROM per_sale")
                 .params(params)
