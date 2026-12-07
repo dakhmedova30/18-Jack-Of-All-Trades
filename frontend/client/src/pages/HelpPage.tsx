@@ -41,7 +41,9 @@ const TOPICS: Topic[] = [
         Set them up once on <Link to="/discounts">Discounts & Charges</Link>: an amount or
         percentage off, buy some get some free, or price breaks, for every item or only items with
         one tag. A charge, such as a card fee, adds to the sale instead. Then tick them when you
-        record a sale on a market, Online Shop, commission or miscellaneous page.
+        record a sale on a market, Online Shop, commission or miscellaneous page. Renaming a tag in
+        Settings keeps its discounts working; if no item has a discount's tag any more, the sale
+        form marks it as &ldquo;won&rsquo;t apply&rdquo;.
       </>
     ),
   },
