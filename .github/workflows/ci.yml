@@ -59,6 +59,13 @@ jobs:
     needs: [check, backend-test]
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    # Playwright's own image already has Chromium and every system library it needs. Installing
+    # those with `playwright install --with-deps` downloaded ~20 Ubuntu packages on every run, and
+    # a slow Ubuntu mirror timed the job out twice on Dec 7. Keep the tag's version equal to
+    # @playwright/test in frontend/package-lock.json (Playwright says so if they differ).
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host # Playwright's advice for Chromium in Docker: more shared memory
     services:
       postgres:
         image: postgres:17
@@ -66,11 +73,11 @@ jobs:
           POSTGRES_USER: jack
           POSTGRES_PASSWORD: jack
           POSTGRES_DB: jack
-        ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/jack
+      # Inside a container job, a service is reached by its name, not localhost.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/jack
       SPRING_DATASOURCE_USERNAME: jack
       SPRING_DATASOURCE_PASSWORD: jack
       EXCHANGE_RATES_SOURCE: fallback # bundled rates: no outside API in the test run
@@ -111,13 +118,6 @@ jobs:
           done
           cat app.log
           exit 1
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ hashFiles('frontend/package-lock.json') }}
-      - name: Install Chromium
-        working-directory: frontend
-        run: npx playwright install --with-deps chromium
       - name: Run end-to-end tests
         working-directory: frontend
         run: npm run e2e
