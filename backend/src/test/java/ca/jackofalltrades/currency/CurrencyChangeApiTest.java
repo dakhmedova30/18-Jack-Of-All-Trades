@@ -437,6 +437,31 @@ class CurrencyChangeApiTest extends PostgresTestBase {
                 .param("id", businessId).query(String.class).single()).isEqualTo("CAD");
     }
 
+    @Test
+    void convertingBackRestoresTheExactPriceUnlessItWasEdited() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int businessId = businessId(cookie);
+        int tote = insertItem(businessId);
+        int card = insertItem(businessId);
+        jdbc.sql("UPDATE items SET unit_price_cents = 2404 WHERE business_id = :b").param("b", businessId).update();
+
+        // 24.04 CAD is 21.04 GBP at the test rates, which converts back to 24.05 without the fix.
+        changeCurrency(cookie, "GBP", true);
+        assertThat(price(tote)).isEqualTo(2104);
+        mockMvc.perform(patch("/api/items/" + card).cookie(cookie)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"unitPriceCents\": 1000}"))
+                .andExpect(status().isOk());
+        changeCurrency(cookie, "CAD", true);
+
+        assertThat(price(tote)).isEqualTo(2404);
+        assertThat(price(card)).isEqualTo(1143); // edited in GBP, so 10.00 GBP is converted
+    }
+
+    private int price(int itemId) {
+        return jdbc.sql("SELECT unit_price_cents FROM items WHERE id = :id").param("id", itemId)
+                .query(Integer.class).single();
+    }
+
     private int insertItem(int businessId) {
         return jdbc.sql("""
                         INSERT INTO items (business_id, name, quantity, unit_price_cents, currency)
