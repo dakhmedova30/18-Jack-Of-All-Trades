@@ -47,7 +47,7 @@ Every error response has this shape:
 
 | Status | When |
 | --- | --- |
-| `400` | Invalid input, malformed JSON, not enough stock, referenced item doesn't exist, email already registered |
+| `400` | Invalid input, malformed JSON, a missing required query parameter (`Missing required parameter 'name'`), not enough stock, referenced item doesn't exist, email already registered |
 | `401` | Not logged in, or incorrect email or password |
 | `404` | Resource or route not found (including another business's id) |
 | `409` | A channel (§4.1) or expense tag (§5.1) with that name already exists |
