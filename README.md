@@ -57,10 +57,10 @@ Log in as the demo account, then:
 8. **Public profile:** in Settings > Profile, set a link name (e.g. `demo-shop`) and click **Turn on**, then tick **Show on my public profile** on products (or tick several in Inventory and click **Show on profile**). Customers open `/p/demo-shop` with no account and see each public product with its photo. Under **Contact** you can also add a **Public email** and choose to show your phone; customers never see your login email, street address or stock counts, only "In stock" or "Sold out".
 9. **Read aloud:** the bar at the bottom of every page reads it out, one highlighted passage at a time; **Previous section** and **Next section** skip around while it plays.
 
-Home, Analytics and Expenses currently count only ordinary Expenses records. Online Shop,
-commission and miscellaneous expenses, and market table fees and extra expenses, are not
-included in those totals; their displayed profit can therefore be overstated. The individual
-sales-category pages include their own expenses.
+Home and Analytics count every cost, wherever it was recorded: Expenses records, Online Shop,
+commission and miscellaneous expenses, and each market's table fee and extra expenses (a
+market's costs count from its start date). The Expenses page lists only its own records; the
+other costs are on their sales pages.
 
 Tick rows in any table to act on several at once: **Delete**, and in Inventory also **Show on
 profile** or **Hide from profile**. Online Shop sales are the ones in the Online Shop channel
@@ -507,8 +507,8 @@ Logins for these accounts are handed over separately through a secure, one-time 
 
 Everything the team built is merged into `main` and described above; the [Project History](#project-history) lists what each stage added. Known gaps, roughly in order of how much they matter to an owner:
 
-- **Totals:** Home, Analytics and Expenses don't yet count Online Shop, commission and miscellaneous expenses or market fees, so their profit can be too high (each of those pages does show its own expenses). The fix is to add those amounts in the analytics queries (`backend/.../analytics`).
 - **Mixed currencies on one page:** the totals row under Sales and Expenses adds up the page's amounts and shows them in the account currency, even when some records are in another currency.
+- **Time zone:** the app decides which day a record falls on, and what "today" is, in UTC. Settings > Account saves a time zone, but nothing uses it yet, so near midnight Home's ranges can roll over a few hours early or late. The fix is to group dates by the business's time zone in the analytics and period queries.
 - **Small fixes:** a product photo that fails to load shows the browser's broken-image icon instead of a placeholder; for Lighthouse 100 everywhere, make the date slider's handles at least 24px and underline the Register link; and a few buttons' screen-reader names don't contain their visible text (e.g. **Import / Export** is read as "Import or export CSV"), which trips up voice control.
 
 ## Deployment and GitHub Workflow
@@ -542,7 +542,7 @@ Products also have a size, their own currency, an amount sold and an **Active** 
 
 Every list page now shares one toolbar: search, a **Filters** panel with a count of active filters and **Reset**, an **Import / Export** menu, and delete or profile actions that appear only once rows are ticked. Tables show a totals row, the sidebar becomes an overlay menu on phones, and tables scroll sideways instead of the page ([#50](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/50)). Profile settings now show which field the server rejected, under that field ([#48](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/48)).
 
-The demo account now also has sample markets, Online Shop expenses, commissions, a miscellaneous group and discounts ([#56](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/56)). The sales pages' API is described in `docs/api-contracts.md` and has its own Swagger UI groups ([#58](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/58)), with tests that each business sees only its own markets, commissions, groups and discounts, and that several discounts on one sale add up correctly ([#59](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/59)). Analytics' filter menus stay open while you tick several options, and the default dates end at today rather than at a record dated later, such as an upcoming market's fees ([#60](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/60)).
+The demo account now also has sample markets, Online Shop expenses, commissions, a miscellaneous group and discounts ([#56](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/56)). The sales pages' API is described in `docs/api-contracts.md` and has its own Swagger UI groups ([#58](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/58)), with tests that each business sees only its own markets, commissions, groups and discounts, and that several discounts on one sale add up correctly ([#59](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/59)). Analytics' filter menus stay open while you tick several options, and the default dates end at today rather than at a record dated later, such as an upcoming market's fees ([#60](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/60)). Home and Analytics now count costs from every page: Online Shop, commission and miscellaneous expenses and market fees, not only Expenses records ([#57](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/57)).
 
 ### D4
 
