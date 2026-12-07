@@ -30,10 +30,11 @@ import org.springframework.transaction.annotation.Transactional;
  * Business rules for expenses (contract §5). The business id always comes from CurrentBusiness.
  *
  * <p>A line that names an item restocks it: recording adds the quantity to stock, and editing
- * or deleting takes it back out first, the mirror image of SaleService. A write is rejected only
- * if it would leave an item with less than zero in stock. Each write is one
- * transaction, and locks the expense row first, then the items it touches in id order (see
- * ExpenseRepository), so an expense can't be undone twice and writes can't deadlock.
+ * or deleting takes it back out first, the mirror image of SaleService. Stock is checked once,
+ * after the whole write, so a write is rejected for stock only if it would leave an item with
+ * less than zero in stock. Each write is one transaction, and locks the expense row first, then
+ * the items it touches in id order (see ExpenseRepository), so an expense can't be undone twice
+ * and writes can't deadlock.
  */
 @Service
 public class ExpenseService {
@@ -112,7 +113,7 @@ public class ExpenseService {
     /**
      * PATCH: takes the old restocks back out of stock, then applies the new input as if recording
      * it. Only the net change has to be in stock, so a restock whose units were partly sold can
-     * still be edited as long as the new quantity covers what was sold.
+     * still be edited as long as the item's stock doesn't go below zero.
      */
     @Transactional
     public ExpenseResponse replace(int id, ExpenseInput input) {

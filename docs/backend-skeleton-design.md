@@ -292,11 +292,11 @@ Each write is one `@Transactional` service call: stock and the sale or expense c
 | Replace sale | Restore old lines, then apply new ones | Same as record |
 | Delete / bulk-delete sale | Restore each line (skips lines whose item was deleted) | — |
 | Record expense | Restock lines add their quantity; plain-cost lines don't touch stock | Restocked item doesn't exist |
-| Replace expense | Undo old restocks, then apply new lines | Undo would take stock below 0 |
-| Delete / bulk-delete expense | Undo each restock | Same as replace |
+| Replace expense | Undo old restocks, then apply new lines | Restocked item doesn't exist; the result would leave an item below 0 in stock |
+| Delete / bulk-delete expense | Undo each restock | The result would leave an item below 0 in stock |
 | Delete item | Hard delete; lines keep the name, `item_id` becomes `NULL` | — |
 
-- **First error wins:** the first failing line stops the request.
+- **First error wins:** the first failing line stops the request. Expense stock is checked once, after all lines, so only the net change has to be in stock, and an `Item N does not exist` error from any line wins over a stock error.
 - **Concurrency:** check stock, then `UPDATE items SET quantity = quantity + :delta WHERE id = :id AND business_id = :businessId`. If two requests race, `CHECK (quantity >= 0)` makes Postgres reject the oversell; the handler maps that violation to the same `Not enough stock` style `400`.
 
 ## 5. Module implementation notes

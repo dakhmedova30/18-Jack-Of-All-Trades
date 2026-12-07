@@ -526,6 +526,25 @@ class ExpenseWriteTest extends PostgresTestBase {
     }
 
     @Test
+    void bulkDeleteChecksTheStockOfAllSelectedRestocksTogether() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        int print = insertItem(business, "Print", 0);
+        int first = recordedId(record(cookie, input(restock(print, 5, 10))));
+        int second = recordedId(record(cookie, input(restock(print, 5, 10))));
+        sell(print, 4);
+
+        mockMvc.perform(post("/api/expenses/bulk-delete").cookie(cookie).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\": [%d, %d]}".formatted(first, second)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("Can't undo the restock of \"Print\": only 6 in stock, "
+                        + "need to remove 10 (some may have already been sold)"));
+
+        assertThat(stock(print)).isEqualTo(6);
+        assertThat(expenseCount(business)).isEqualTo(2);
+    }
+
+    @Test
     void bulkDeleteNeedsAtLeastOneId() throws Exception {
         Cookie cookie = registerAndLogin();
 
