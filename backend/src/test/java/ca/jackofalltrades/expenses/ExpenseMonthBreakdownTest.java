@@ -61,7 +61,7 @@ class ExpenseMonthBreakdownTest extends PostgresTestBase {
         mockMvc.perform(get("/api/expenses/month-breakdown").cookie(cookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.periodStart").value(MONTH_START.toInstant().toString()))
-                .andExpect(jsonPath("$.periodEnd").value(MONTH_START.plusMonths(1).toInstant().toString()))
+                .andExpect(jsonPath("$.periodEnd").value(LocalDate.now(ZoneOffset.UTC).plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toString()))
                 .andExpect(jsonPath("$.previousPeriodStart").value(MONTH_START.minusMonths(1).toInstant().toString()))
                 .andExpect(jsonPath("$.restockCents").value(0))
                 .andExpect(jsonPath("$.runningCents").value(0))
@@ -79,8 +79,8 @@ class ExpenseMonthBreakdownTest extends PostgresTestBase {
         insertExpense(business, lastMonth, null, 1, 3000);                      // last month's first moment
         insertExpense(business, MONTH_START.minusSeconds(1), null, 1, 1000);    // and its last
         insertExpense(business, lastMonth.minusSeconds(1), null, 1, 9999);      // two months back
-        insertExpense(business, MONTH_START.plusDays(1), null, 1, 2500);
-        int largest = insertExpense(business, MONTH_START.plusDays(2), null, 1, 2500);   // ties: the later
+        insertExpense(business, MONTH_START.plusMinutes(1), null, 1, 2500);
+        int largest = insertExpense(business, MONTH_START.plusMinutes(2), null, 1, 2500);   // ties: the later
         jdbcClient.sql("UPDATE expenses SET description = 'Market stall fee' WHERE id = :id")
                 .param("id", largest).update();
 
@@ -91,7 +91,7 @@ class ExpenseMonthBreakdownTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.largestExpense.totalCents").value(2500))
                 .andExpect(jsonPath("$.largestExpense.description").value("Market stall fee"))
                 .andExpect(jsonPath("$.largestExpense.incurredAt")
-                        .value(MONTH_START.plusDays(2).toInstant().toString()));
+                        .value(MONTH_START.plusMinutes(2).toInstant().toString()));
     }
 
     @Test
@@ -123,6 +123,39 @@ class ExpenseMonthBreakdownTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.largestExpense.id").value(largest))
                 .andExpect(jsonPath("$.topRestockItems[*].name", contains("Clay")))
                 .andExpect(jsonPath("$.topRestockItems[0].units").value(4));
+    }
+
+    @Test
+    void costsFromEveryPageAreRunningCosts() throws Exception {
+        Cookie cookie = registerAndLogin();
+        int business = businessId(cookie);
+        int clay = insertItem(business, "Clay");
+        insertExpense(business, OffsetDateTime.parse("2025-10-03T12:00:00Z"), clay, 2, 50);
+        jdbcClient.sql("""
+                        INSERT INTO online_expenses (business_id, spent_on, amount_cents)
+                        VALUES (:b, DATE '2025-09-20', 7), (:b, DATE '2025-10-05', 10);
+                        INSERT INTO commission_expenses (business_id, spent_on, amount_cents)
+                        VALUES (:b, DATE '2025-10-10', 20);
+                        INSERT INTO misc_expenses (business_id, spent_on, amount_cents)
+                        VALUES (:b, DATE '2025-10-12', 40);
+                        INSERT INTO markets (business_id, name, start_date, end_date, table_fee_cents,
+                                             extra_expenses_cents, currency)
+                        VALUES (:b, 'Fair', DATE '2025-10-20', DATE '2025-10-20', 80, 160, 'CAD');
+                        """)
+                .param("b", business).update();
+
+        mockMvc.perform(get("/api/expenses/month-breakdown").param("from", "2025-10-01").param("to", "2025-10-31")
+                        .cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.restockCents").value(50))
+                .andExpect(jsonPath("$.runningCents").value(310))
+                .andExpect(jsonPath("$.totalCents").value(360))
+                .andExpect(jsonPath("$.previousTotalCents").value(7))
+                // The market's table fee and extra expenses are separate costs; the extra is the largest.
+                .andExpect(jsonPath("$.largestExpense.description").value("Fair extra expenses"))
+                .andExpect(jsonPath("$.largestExpense.totalCents").value(160))
+                .andExpect(jsonPath("$.largestExpense.incurredAt").value("2025-10-20T00:00:00Z"))
+                .andExpect(jsonPath("$.topRestockItems[*].name", contains("Clay")));
     }
 
     @Test
@@ -162,10 +195,10 @@ class ExpenseMonthBreakdownTest extends PostgresTestBase {
         int keychain = insertItem(business, "Keychain");
         int sticker = insertItem(business, "Sticker");
         insertExpense(business, MONTH_START, print, 100, 7500);
-        insertExpense(business, MONTH_START.plusDays(2), print, 100, 7500);
-        insertExpense(business, MONTH_START.plusDays(1), keychain, 10, 2000);
-        insertExpense(business, MONTH_START.plusDays(1), sticker, 50, 2000);     // ties keychain: by name
-        insertExpense(business, MONTH_START.plusDays(3), null, 1, 2500);         // running cost
+        insertExpense(business, MONTH_START.plusMinutes(2), print, 100, 7500);
+        insertExpense(business, MONTH_START.plusMinutes(1), keychain, 10, 2000);
+        insertExpense(business, MONTH_START.plusMinutes(1), sticker, 50, 2000);     // ties keychain: by name
+        insertExpense(business, MONTH_START.plusMinutes(3), null, 1, 2500);         // running cost
         insertExpense(business, MONTH_START.minusSeconds(1), print, 1, 9999);    // last month
         insertExpense(business, MONTH_START.plusMonths(1), null, 1, 9999);       // next month
         int theirItem = insertItem(businessId(theirs), "Theirs");
@@ -186,7 +219,7 @@ class ExpenseMonthBreakdownTest extends PostgresTestBase {
         Cookie cookie = registerAndLogin();
         int business = businessId(cookie);
         for (int i = 1; i <= 6; i++) {
-            insertExpense(business, MONTH_START.plusHours(i), insertItem(business, "Item " + i), 1, i * 100);
+            insertExpense(business, MONTH_START.plusMinutes(i), insertItem(business, "Item " + i), 1, i * 100);
         }
 
         mockMvc.perform(get("/api/expenses/month-breakdown").cookie(cookie))
