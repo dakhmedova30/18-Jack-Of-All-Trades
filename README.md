@@ -8,7 +8,7 @@ Jack-Of-All-Trades is a self-proposed CSC301 project (Team 18) with no external 
 
 ## Demo Video
 
-Video: *(YouTube link to be added)*
+Video: https://www.youtube.com/watch?v=_4AGjNHHEQ0
 
 Permission: Teaching team only
 
