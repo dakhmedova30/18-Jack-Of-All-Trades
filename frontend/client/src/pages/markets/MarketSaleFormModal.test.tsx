@@ -10,7 +10,7 @@ import { MarketSaleFormModal } from './MarketSaleFormModal';
 
 vi.mock('../../api/channels', () => ({ listChannels: vi.fn() }));
 vi.mock('../../api/discounts', () => ({ listDiscounts: vi.fn() }));
-vi.mock('../../api/items', () => ({ listItems: vi.fn() }));
+vi.mock('../../api/items', () => ({ listItems: vi.fn(), listItemTags: vi.fn() }));
 
 const item: Item = {
   id: 1,
@@ -61,6 +61,38 @@ describe('MarketSaleFormModal', () => {
       total: 1,
       totalPages: 1,
     });
+    vi.mocked(itemApi.listItemTags).mockResolvedValue([]);
+  });
+
+  it('flags a discount whose tag no item has any more', async () => {
+    vi.mocked(discountApi.listDiscounts).mockResolvedValue([
+      discount,
+      { ...discount, id: 3, name: 'Home sale', appliesTo: 'home' },
+      { ...discount, id: 4, name: 'Gift sale', appliesTo: 'gift' },
+    ]);
+    vi.mocked(itemApi.listItemTags).mockResolvedValue([{ name: 'gift', itemCount: 2 }]);
+    render(
+      <MarketSaleFormModal
+        target={{
+          marketId: null,
+          commissionId: null,
+          miscId: 7,
+          channelName: 'Misc',
+          title: 'Add sale',
+          currency: 'CAD',
+          defaultDate: '2026-10-18',
+        }}
+        onCancel={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(
+      await screen.findByText("(won't apply: no item has the tag “home”)", { exact: false }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Gift sale')).toBeInTheDocument();
+    expect(screen.getByLabelText('Dollar discount')).toBeInTheDocument();
+    expect(screen.getAllByText(/won't apply/)).toHaveLength(1);
   });
 
   it('updates the total for discounts, free items, tips, and one-time items', async () => {

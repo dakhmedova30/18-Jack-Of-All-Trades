@@ -18,7 +18,7 @@ Each section notes its source branch. Gaps the D2 user stories still need are li
 - **Ownership:** each business only sees and changes its own data. Another business's id behaves like a nonexistent one (`404`, or `400 "Item 7 does not exist"` when referenced in a request body).
 - **JSON:** camelCase field names. Money is **integer cents** in fields ending in `Cents` (`1200` = $12.00). Timestamps are ISO-8601 strings; ids are numbers.
 - **Status codes:** `POST` creates → `201`; `DELETE` → `204` with an empty body.
-- **"This month"** in the summary endpoints means the current **UTC** calendar month, as a `[periodStart, periodEnd)` range.
+- **"This month"** in the summary endpoints means the current **UTC** calendar month up to the end of today, as a `[periodStart, periodEnd)` range. Records dated later in the month (such as an upcoming market's fees) don't count until their day.
 
 ### Lists
 
@@ -231,8 +231,8 @@ A page customers can read **without logging in**: the business's public details 
 | `GET` | `/api/items/insights` | query: `days` (optional, 1–365), or `from` and `to` (optional dates, both included) | `200` `InventoryInsights` |
 | `GET` | `/api/items/low-stock?limit` | — | `200` `LowStock` |
 | `GET` | `/api/items/tags` | — | `200` `{ name, itemCount }[]`, the tags in use, most used first |
-| `PUT` | `/api/items/tags?name=Old` | `{ "name": "New" }` | `200` `{ name, itemCount }`; renames the tag on every item that has it (an item that already has `New` just loses `Old`). `400` invalid name (same rules as an item tag); `404` no item has `Old` |
-| `DELETE` | `/api/items/tags?name=Old` | — | `204`; removes the tag from every item that has it (the items stay). `404` no item has it |
+| `PUT` | `/api/items/tags?name=Old` | `{ "name": "New" }` | `200` `{ name, itemCount }`; renames the tag on every item that has it (an item that already has `New` just loses `Old`), and on discounts that apply to `Old`. Renaming onto an existing tag merges the two, so the discounts for `Old` then apply to the items tagged `New` as well. Renaming a tag to its own name changes nothing. `400` invalid name (same rules as an item tag); `404` no item has `Old` |
+| `DELETE` | `/api/items/tags?name=Old` | — | `204`; removes the tag from every item that has it (the items stay). Discounts for it keep the tag and apply again once an item has it. `404` no item has it |
 | `GET` | `/api/items/{id}` | — | `200` `Item` |
 | `POST` | `/api/items` | `ItemInput` | `201` `Item` |
 | `PATCH` | `/api/items/{id}` | Partial `ItemInput` (at least one field) | `200` `Item` |
@@ -590,6 +590,7 @@ A library of discounts and charges that market and miscellaneous sales can apply
 | `currency` | Optional; defaults to the account's. Amounts are converted to the sale's currency when applied |
 
 - **How each kind works** on the eligible items (paid `ITEM` units with the `appliesTo` tag), dearest first: `SOLID` takes its amount or percentage off their total. `PRESET` goes through them in groups of `buyCount + getCount` and takes `value` off each of the `getCount` cheapest in a full group (`PERCENT` 100 makes them free). `PER_AMOUNT` repeatedly prices the largest bundle that fits at its tier price.
+- Renaming an item tag (§3) also renames it in `appliesTo`. Deleting a tag doesn't: its discounts keep the tag and apply again once an item has it.
 - Errors: `400 Enter how many to buy and how many to get`, `400 Choose amount or percentage and enter a value`, `400 A percentage can't be more than 100`, `400 Value can have at most 2 decimal places`, `400 Add at least one price break`, `400 Each price break needs a different count`.
 
 ## 5. Expenses: `/api/expenses`
@@ -662,9 +663,9 @@ source and display currencies, and line totals for the grouped expense views.
 - A restock line increases the item's stock and copies the item's current name into `itemName`; a plain-cost line's `itemName` is its `description`. Unlike sales, the cost is whatever the client sends, not the item's price.
 - An `itemId` that isn't one of yours → `400 Item 7 does not exist`, and nothing is saved.
 - `totalCents` (line and expense) is calculated by the server.
-- Editing or deleting an expense undoes its restocks first. If that stock has since been sold → `400 Can't undo the restock of "Flower Print": only 3 in stock, need to remove 10 (some may have already been sold)`, and nothing changes. Lines whose item was deleted are skipped.
+- Editing or deleting an expense undoes its restocks first. Only the net change has to be in stock: an edit that lowers a restock of 10 to 8 needs 2 unsold units, so the restock can still be edited after some of it sold. If the edit or delete would leave less than zero in stock → `400 Can't undo the restock of "Flower Print": only 3 in stock, need to remove 10 (some may have already been sold)`, and nothing changes. Lines whose item was deleted are skipped.
 - `bulk-delete` skips ids that don't exist or aren't yours; `deleted` counts only the expenses actually deleted. If any one of them can't be undone, none are deleted.
-- `month-breakdown`: this UTC month, or with `from` and `to` the period Expense Analytics' date filter chose (the same rules and 400s as `month-summary`, §4). `restockCents` sums lines with an item, `runningCents` lines without one (a restock whose item was deleted counts as running). `topRestockItems` lists up to 5 items, most spent first, ties by name. `previousTotalCents` is the spending in `[previousPeriodStart, periodStart)`: the whole of last month for this month (this month's is only so far), otherwise the same number of days just before the chosen period (Sep 1–Nov 30 compares with Jun 2–Aug 31). `largestExpense` is the period's costliest expense, each converted to the account's currency first (the later one, then the higher id, on a tie); `null` with no expenses.
+- `month-breakdown`: this UTC month, or with `from` and `to` the period Expense Analytics' date filter chose (the same rules and 400s as `month-summary`, §4). It counts costs from every page (see §6, "Expenses" in Analytics). `restockCents` sums lines with an item, `runningCents` everything else (a restock whose item was deleted counts as running). `topRestockItems` lists up to 5 items, most spent first, ties by name. `previousTotalCents` is the spending in `[previousPeriodStart, periodStart)`: the whole of last month for this month (this month's is only so far), otherwise the same number of days just before the chosen period (Sep 1–Nov 30 compares with Jun 2–Aug 31). `largestExpense` is the period's costliest expense from any page (a market's table fee and extra expenses are two; `id` is the record's id on its own page), each converted to the account's currency first (the later one, then the higher id, on a tie); `null` with no expenses.
 
 ### 5.1 Expense tags: `/api/expense-tags`
 
@@ -713,6 +714,8 @@ Errors (`400`): only one of `from`/`to` given, `from` after `to`, a period of 10
 | `ytd` | Year to date | One per month, labelled `Jan`, `Feb`, … |
 | `12months` (default) | The last 12 calendar months | One per month |
 
+Each fixed range ends with today, so records dated later (such as an upcoming market's fees) don't count yet.
+
 Revenue and expenses are grouped by each record's **first tag** (records without tags count as `"Untagged"`): the top 3 tags by value, with the rest combined as `"Other"`. Days and months are UTC.
 
 **A channel** (optional, with either of the above; the Analytics page no longer offers it): `channelId` counts only that channel's sales, in `totalRevenueCents`, `revenueSeries`, `salesByTag` and `revenueByChannel`. Expenses aren't recorded per channel, so `totalExpensesCents`, `expenseSeries` and `expensesByTag` still cover every expense, and `netProfitCents` is then that channel's revenue minus all expenses. Another business's channel matches no sales. `400` validation error for a `channelId` below 1.
@@ -749,7 +752,8 @@ Revenue and expenses are grouped by each record's **first tag** (records without
 
 - `granularity` is `"day"`, `"week"` (chosen periods only) or `"month"`.
 - `buckets` are `YYYY-MM` (monthly) or `YYYY-MM-DD` (daily, or a week's Monday), oldest first. Each series' `values` line up with `buckets`.
-- The totals cover the selected range or period, not all time. For a fixed range they also include records dated after it (as the demo); for a chosen period they don't. `netProfitCents` = `totalRevenueCents − totalExpensesCents`.
+- The totals cover the selected range (up to today) or period, not all time. `netProfitCents` = `totalRevenueCents − totalExpensesCents`.
+- **Expenses** in Analytics (here, `date-range`, `expense-trends`, `expense-tags`, and `/api/expenses/month-breakdown`) means every cost the business recorded, on any page: Expenses records, Online Shop, commission and miscellaneous expenses, and each market's table fee and extra expenses (not for a market with status `REJECTED` or going `NO`, since those aren't paid). A cost kept as a day (all but Expenses records) counts from that day's midnight UTC; a market's two costs fall on its start date. Each keeps its own tags, so a market's costs are grouped under the market's first tag.
 - A series appears only if it has at least one record in the range.
 - `revenueByChannel` has one entry per channel (by name) with revenue in the range or period, largest first, then by name. Channels aren't folded into `"Other"`, since a business has only a few.
 - `expensesByTag` does the same for expenses, by each expense's first tag (`"Untagged"` if none): every tag, largest first, then by name, not folded into `"Other"` like `expenseSeries`.
@@ -778,7 +782,7 @@ Current stock grouped by first tag. It's a snapshot, so `range` doesn't apply. T
 
 Each feeds one page's charts. Money is in the account's currency (sales and expenses keep the currency they were recorded in, so each subtotal is converted before it's added); days and months are UTC.
 
-**`GET /api/analytics/sales-trends`, optional `?from&to` and `?channelId` (repeatable)** (Sales Analytics): the period `from` to `to` (ISO dates, both included), bucketed by day, week or month exactly as the summary's chosen periods (`granularity`, `buckets`, `bucketLabels` as there). With neither, the last 12 calendar months by month. The same `400`s as the summary: only one of `from`/`to`, a backwards period, or one of 100 years or more. `channelId` counts only that channel's sales, in every field; repeat it (`?channelId=1&channelId=3`) for several channels' sales together. Another business's channel matches no sales. `revenueCents` and `saleCounts` line up with `buckets`; `channelSeries` is revenue over time by channel: the top 3 channels by revenue, then `"Other"` for the rest, each lined up with `buckets` (with `channelId`s, just those channels). `byWeekday` runs Monday to Sunday; `byChannel` lists every channel with revenue, largest first.
+**`GET /api/analytics/sales-trends`, optional `?from&to` and `?channelId` (repeatable)** (Sales Analytics): the period `from` to `to` (ISO dates, both included), bucketed by day, week or month exactly as the summary's chosen periods (`granularity`, `buckets`, `bucketLabels` as there). With neither, the last 12 calendar months up to today, by month. The same `400`s as the summary: only one of `from`/`to`, a backwards period, or one of 100 years or more. `channelId` counts only that channel's sales, in every field; repeat it (`?channelId=1&channelId=3`) for several channels' sales together. Another business's channel matches no sales. `revenueCents` and `saleCounts` line up with `buckets`; `channelSeries` is revenue over time by channel: the top 3 channels by revenue, then `"Other"` for the rest, each lined up with `buckets` (with `channelId`s, just those channels). `byWeekday` runs Monday to Sunday; `byChannel` lists every channel with revenue, largest first.
 
 ```json
 {

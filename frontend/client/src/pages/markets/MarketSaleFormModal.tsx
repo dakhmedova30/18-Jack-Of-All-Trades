@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { listChannels } from '../../api/channels';
 import { listDiscounts } from '../../api/discounts';
 import { getErrorMessage } from '../../api/http';
-import { listItems } from '../../api/items';
+import { listItemTags, listItems } from '../../api/items';
 import { FormRow } from '../../components/FormRow';
 import { Modal } from '../../components/Modal';
 import { Select } from '../../components/Select';
@@ -134,6 +134,8 @@ export function MarketSaleFormModal({
   const isEditing = sale !== undefined;
   const [items, setItems] = useState<Item[] | null>(null);
   const [discounts, setDiscounts] = useState<Discount[]>([]);
+  // Every tag some item has (null until loaded), to flag discounts whose tag no item has left.
+  const [itemTags, setItemTags] = useState<Set<string> | null>(null);
   const [inPersonChannelId, setInPersonChannelId] = useState<number | null>(
     sale?.channel?.id ?? null,
   );
@@ -170,6 +172,10 @@ export function MarketSaleFormModal({
     listDiscounts()
       .then(setDiscounts)
       .catch((error: unknown) => setLoadError(getErrorMessage(error)));
+    // Only for the note on a discount whose tag is gone; without it the form still works.
+    listItemTags()
+      .then((tags) => setItemTags(new Set(tags.map((tag) => tag.name))))
+      .catch(() => setItemTags(null));
     if (sale?.channel) return;
     listChannels()
       .then((channels) => {
@@ -559,6 +565,11 @@ export function MarketSaleFormModal({
                 />
                 {discount.name}
                 {discount.isCharge ? ' (charge)' : ''}
+                {discount.appliesTo !== null && itemTags && !itemTags.has(discount.appliesTo) && (
+                  <span className="muted">
+                    {` (won't apply: no item has the tag “${discount.appliesTo}”)`}
+                  </span>
+                )}
               </label>
             ))}
           </div>

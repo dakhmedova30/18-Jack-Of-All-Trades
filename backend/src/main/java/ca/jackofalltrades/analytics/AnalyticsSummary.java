@@ -3,9 +3,8 @@ package ca.jackofalltrades.analytics;
 import java.util.List;
 
 /**
- * The {@code GET /api/analytics/summary} JSON (contract §6). For a "Show by" range, totals cover
- * every record from the window's start onward, as the demo; for a chosen period ({@code range}
- * "custom"), only that period. Each series' values line up with {@code buckets}; {@code granularity}
+ * The {@code GET /api/analytics/summary} JSON (contract §6). Totals cover the "Show by" range up
+ * to today, or the chosen period ({@code range} "custom"). Each series' values line up with {@code buckets}; {@code granularity}
  * is "day", "week" or "month". {@code revenueByChannel} lists every channel with revenue, and
  * {@code expensesByTag} every expense first tag ("Untagged" if none), each largest first.
  */
