@@ -14,9 +14,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * With the "demo" profile, makes sure the demo business from contract §2 exists, and gives it
- * sample items, sales and expenses ({@link DemoSampleData}) if it has no items yet. A demo account
- * that already has data, like the live one, is left exactly as it is.
+ * With the "demo" profile, makes sure the demo business from contract §2 exists, and fills in
+ * whatever sample data it is missing ({@link DemoSampleData}). Data a demo account already has,
+ * like the live one's, is never changed.
  */
 @Component
 @Profile("demo")
@@ -47,8 +47,8 @@ public class DemoDataSeeder implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         Business demo = businesses.findByEmail(DEMO_EMAIL).orElseGet(this::createDemoBusiness);
-        if (sampleData.addIfEmpty(demo.getId())) {
-            log.info("Added sample items, sales and expenses to {}", DEMO_EMAIL);
+        if (sampleData.addWhereEmpty(demo.getId())) {
+            log.info("Added sample data to {}", DEMO_EMAIL);
         }
     }
 
