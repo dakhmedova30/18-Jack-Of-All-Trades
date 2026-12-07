@@ -18,7 +18,7 @@ Permission: Teaching team only
 
 Dev site, which updates on every merge to `main`: https://jack-of-all-trades-dev.onrender.com (its own database; see [Environments and releases](#environments-and-releases)).
 
-Log in with the demo account, a sample floral and stationery shop with products, sales and expenses:
+Log in with the demo account, a sample floral and stationery shop with products, sales, expenses, markets, commissions and discounts:
 
 ```
 email:    demo@jackofalltrades.test
@@ -125,7 +125,7 @@ The sample files in `docs/sample-data` contain example channel and item IDs, not
 
 - **Passwords** are hashed with BCrypt and must be at least 8 characters. Changing your email or password needs the current password and signs out your other devices.
 - **Sessions** use an HttpOnly, SameSite=Lax cookie (Secure over HTTPS). Every `/api` endpoint except login, registration, the health check and public profiles requires a login.
-- **Authorization:** the server takes the business only from the session, never from the request, and every query is scoped to it. Asking for another business's record returns 404; the original modules (items, sales, expenses, analytics, channels, tags) each have a test for this, and the newer sales pages still need one (see [Next steps](#next-steps)).
+- **Authorization:** the server takes the business only from the session, never from the request, and every query is scoped to it. Asking for another business's record returns 404, and every module, including markets, the Online Shop, commissions, miscellaneous groups and discounts, has a test for this.
 - **Input validation:** every request body is validated, with a message per field (e.g. a price must be between 0.00 and 9,999,999.99, and quantities reject `2.7` and `"5"`).
 - **SQL injection:** every query uses named parameters; sort columns come from a fixed list.
 - **Errors never expose internals:** clients get a short JSON message, e.g. `{"error":{"message":"Log in to continue"}}`; an unexpected error returns `"Internal server error"`, with details only in the server log.
@@ -180,7 +180,7 @@ cd frontend && npm install && npm run dev -w client   # web app on http://localh
 
 No Docker? Point the backend at any hosted Postgres instead by setting `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` (copy `backend/.env.example`; see [Configuration](#configuration)) before `./mvnw spring-boot:run`. Flyway creates the schema automatically on first connect either way.
 
-The app requires a login. Register your own business account on first run, or log in as the seeded demo account, which starts with sample products, about six weeks of sales and some expenses:
+The app requires a login. Register your own business account on first run, or log in as the seeded demo account, which starts with sample products, about six weeks of sales, some expenses, and a few markets, Online Shop expenses, commissions, a miscellaneous group and discounts:
 
 ```
 email:    demo@jackofalltrades.test
@@ -215,9 +215,9 @@ Backend (run from `backend/`):
 
 ### Running tests
 
-The backend has a JUnit 5 test suite (300 tests) covering the API endpoints, input
+The backend has a JUnit 5 test suite (313 tests) covering the API endpoints, input
 validation, auth and sessions, the sales, expense, analytics and notification
-calculations, discounts, item photos, commissions, and the market, commission and
+calculations, discounts (including several on one sale), item photos, commissions, and the market, commission and
 miscellaneous sales groups. Tests run against a real PostgreSQL that Testcontainers starts in Docker, so
 there's no database to set up.
 
@@ -232,7 +232,7 @@ A passing run ends with `Failures: 0, Errors: 0` and `BUILD SUCCESS`. The first 
 Maven dependencies and the Postgres image, so it takes a few minutes; after that it's about a
 minute.
 
-The frontend has a Vitest suite with React Testing Library (209 tests), covering login and
+The frontend has a Vitest suite with React Testing Library (211 tests), covering login and
 registration, protected routes, the inventory (with photos), sale, expense and discount forms,
 the toolbar's search, filters and selection actions, the market, Online Shop, commission and
 miscellaneous pages, Home, Analytics and its charts, CSV parsing, and the date and money helpers. It runs in a simulated browser (jsdom) with the API mocked, so it needs neither
@@ -428,7 +428,7 @@ Vite reads `frontend/client/.env` by itself when `npm run dev` or `npm run build
 | The backend stops with "Port 4000 was already in use" | Something else is on port 4000; stop it (`lsof -i :4000` shows what). Keep the backend on 4000, because the web app's dev server sends `/api` there. |
 | `docker compose up` says port 5433 is already allocated | Another Postgres is on 5433. Stop it, or point the backend at it with the `SPRING_DATASOURCE_*` variables ([Configuration](#configuration)). |
 | The app says "Database is unavailable, try again shortly" | Postgres isn't running or the `SPRING_DATASOURCE_*` values are wrong. Run `docker compose up -d` in `backend/`, or check the values. |
-| The demo account doesn't exist | Start the backend with `SPRING_PROFILES_ACTIVE=demo`. It only adds sample data to a demo account with no products. |
+| The demo account doesn't exist | Start the backend with `SPRING_PROFILES_ACTIVE=demo`. It only fills the parts of the demo account that are empty (products, markets, discounts and so on), so it never overwrites your changes. |
 | `./mvnw test` fails with "Could not find a valid Docker environment" | The backend tests start Postgres in Docker. Start Docker Desktop, OrbStack or colima and run them again. |
 | `npm install` warns about the engine, or Vite won't start | Node is older than 22.13. Run `nvm use` in `frontend/` (it reads `.nvmrc`) or install Node 22 or 24. |
 | `npm run e2e` says the browser executable doesn't exist | Run `npx playwright install chromium` once in `frontend/`. |
@@ -509,9 +509,6 @@ Everything the team built is merged into `main` and described above; the [Projec
 
 - **Totals:** Home, Analytics and Expenses don't yet count Online Shop, commission and miscellaneous expenses or market fees, so their profit can be too high (each of those pages does show its own expenses). The fix is to add those amounts in the analytics queries (`backend/.../analytics`).
 - **Mixed currencies on one page:** the totals row under Sales and Expenses adds up the page's amounts and shows them in the account currency, even when some records are in another currency.
-- **Demo data:** the demo account has sample products, sales and expenses, but no markets, Online Shop expenses, commissions, miscellaneous groups or discounts yet (`backend/.../seed/DemoSampleData.java`).
-- **API docs:** markets, the Online Shop, commissions, miscellaneous groups and discounts aren't in `docs/api-contracts.md` yet, and their Swagger UI groups have default names (add `@Tag` to their controllers).
-- **Tests:** discounts that stack on one sale, and checks that one business can't reach another's markets, commissions or groups.
 - **Small fixes:** a product photo that fails to load shows the browser's broken-image icon instead of a placeholder; for Lighthouse 100 everywhere, make the date slider's handles at least 24px and underline the Register link; and a few buttons' screen-reader names don't contain their visible text (e.g. **Import / Export** is read as "Import or export CSV"), which trips up voice control.
 
 ## Deployment and GitHub Workflow
@@ -544,6 +541,8 @@ Sales are now organized by where they happen. Under **Sales** in the sidebar, ea
 Products also have a size, their own currency, an amount sold and an **Active** switch, and expense lines have a category, sub-category, manufacturer and type, so Expenses can be grouped by category or manufacturer ([#32](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/32)). Products can have a photo, uploaded from the item form and shown in Inventory and on the public profile ([#49](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/49), [#53](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/53)). On the Analytics pages, every card now covers the chosen dates and names them ([#52](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/52)).
 
 Every list page now shares one toolbar: search, a **Filters** panel with a count of active filters and **Reset**, an **Import / Export** menu, and delete or profile actions that appear only once rows are ticked. Tables show a totals row, the sidebar becomes an overlay menu on phones, and tables scroll sideways instead of the page ([#50](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/50)). Profile settings now show which field the server rejected, under that field ([#48](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/48)).
+
+The demo account now also has sample markets, Online Shop expenses, commissions, a miscellaneous group and discounts ([#56](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/56)). The sales pages' API is described in `docs/api-contracts.md` and has its own Swagger UI groups ([#58](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/58)), with tests that each business sees only its own markets, commissions, groups and discounts, and that several discounts on one sale add up correctly ([#59](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/59)). Analytics' filter menus stay open while you tick several options, and the default dates end at today rather than at a record dated later, such as an upcoming market's fees ([#60](https://github.com/dakhmedova30/18-Jack-Of-All-Trades/pull/60)).
 
 ### D4
 
