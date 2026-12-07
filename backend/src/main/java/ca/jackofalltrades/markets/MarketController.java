@@ -1,6 +1,7 @@
 package ca.jackofalltrades.markets;
 
 import ca.jackofalltrades.common.api.Ids;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** In-person market endpoints. */
+@Tag(name = "In-Person Markets", description = "Markets applied to or attended, with their fees and sales.")
 @RestController
 @RequestMapping("/api/markets")
 public class MarketController {

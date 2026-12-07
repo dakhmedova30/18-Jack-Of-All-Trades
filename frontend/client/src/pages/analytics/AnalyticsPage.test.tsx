@@ -121,6 +121,53 @@ describe('AnalyticsPage', () => {
     );
   });
 
+  it('opens on the 12 months up to today when some records are later, and still reaches them', async () => {
+    // An upcoming market's fees, five weeks ahead.
+    vi.mocked(analyticsApi.getAnalyticsDateRange).mockResolvedValue({
+      firstDate: '2025-08-01',
+      lastDate: '2027-01-11',
+      today: '2026-12-07',
+    });
+    render(<AnalyticsPage />, { wrapper: Providers });
+
+    await waitFor(() =>
+      expect(analyticsApi.getAnalyticsSummary).toHaveBeenCalledWith(
+        { from: '2026-01-01', to: '2026-12-07' },
+        undefined,
+      ),
+    );
+    expect(analyticsApi.getAnalyticsSummary).not.toHaveBeenCalledWith(
+      expect.objectContaining({ to: '2027-01-11' }),
+      undefined,
+    );
+    // The End date field and the slider still go up to the latest record.
+    expect(screen.getByLabelText('End date', { selector: 'input' })).toHaveAttribute(
+      'max',
+      '2027-01-11',
+    );
+    const end = screen.getByRole('slider', { name: 'End date' });
+    expect(end).toHaveAttribute('aria-valuetext', 'Dec 7, 2026');
+    expect(Number(end.getAttribute('aria-valuenow'))).toBeLessThan(
+      Number(end.getAttribute('aria-valuemax')),
+    );
+  });
+
+  it('opens on the records when every one is after today', async () => {
+    vi.mocked(analyticsApi.getAnalyticsDateRange).mockResolvedValue({
+      firstDate: '2027-01-05',
+      lastDate: '2027-01-11',
+      today: '2026-12-07',
+    });
+    render(<AnalyticsPage />, { wrapper: Providers });
+
+    await waitFor(() =>
+      expect(analyticsApi.getAnalyticsSummary).toHaveBeenCalledWith(
+        { from: '2027-01-05', to: '2027-01-11' },
+        undefined,
+      ),
+    );
+  });
+
   it('filters by date only, and reloads the summary for a typed period', async () => {
     render(<AnalyticsPage />, { wrapper: Providers });
 
