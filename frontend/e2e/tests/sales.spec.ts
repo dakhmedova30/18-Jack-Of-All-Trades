@@ -19,9 +19,16 @@ test('selling an item lowers its stock and shows up on Home and in Analytics', a
   // Add 10 bookmarks at 5.00 each, then sell 3 of them.
   await addItem(page, { name: 'Pressed-flower bookmark', qty: 10, unitPrice: '5.00' });
   await addSale(page, { item: 'Pressed-flower bookmark', qty: 3 });
-  await expect(page.getByRole('row').filter({ hasText: 'Pressed-flower bookmark' })).toContainText(
-    '15.00',
-  );
+  const saleRow = page.getByRole('row').filter({ hasText: 'Pressed-flower bookmark' });
+  await expect(saleRow).toContainText('15.00');
+  await expect(saleRow).toContainText('In person');
+
+  // The sales table's current channel filter narrows the same saved record.
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await page.getByLabel('Channel', { exact: true }).selectOption({ label: 'In person' });
+  await expect(saleRow).toBeVisible();
+  await page.getByLabel('Channel', { exact: true }).selectOption('');
+  await expect(saleRow).toBeVisible();
 
   // Stock went from 10 to 7.
   await openFromSidebar(page, 'Inventory');

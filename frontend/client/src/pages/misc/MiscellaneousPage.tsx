@@ -13,10 +13,12 @@ import {
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PlusIcon, TrashIcon } from '../../components/icons';
 import { TagList } from '../../components/TagList';
+import { Toolbar } from '../../components/Toolbar';
 import { useLoad } from '../../hooks/useLoad';
 import { usePreferences } from '../../hooks/usePreferences';
 import type { MiscExpense, MiscellaneousInput, MiscellaneousRecord } from '../../types';
 import { formatCents } from '../../utils/money';
+import { matchesSearch } from '../../utils/search';
 import { MiscellaneousFormModal } from './MiscellaneousFormModal';
 
 type FormState = { kind: 'create' } | { kind: 'edit'; record: MiscellaneousRecord } | null;
@@ -29,13 +31,47 @@ export function MiscellaneousPage() {
   const { data, error, loading, reload } = useLoad(listMiscellaneous);
   const unassigned = useLoad(listUnassignedMiscExpenses);
   const { formatDate } = usePreferences();
+  const [searchInput, setSearchInput] = useState('');
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [selectedExpenses, setSelectedExpenses] = useState<Set<number>>(new Set());
   const [formState, setFormState] = useState<FormState>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
   const records = data ?? [];
   const detachedExpenses = unassigned.data ?? [];
-  const allSelected = records.length > 0 && records.every((record) => selected.has(record.id));
+  const hasSearch = searchInput.trim() !== '';
+  const visibleRecords = records.filter((record) =>
+    matchesSearch(
+      searchInput,
+      record.name,
+      record.receivedOn,
+      formatDate(record.receivedOn),
+      record.currency,
+      ...record.tags,
+    ),
+  );
+  const visibleDetachedExpenses = detachedExpenses.filter((expense) =>
+    matchesSearch(
+      searchInput,
+      expense.description,
+      expense.category,
+      expense.spentOn,
+      formatDate(expense.spentOn),
+      expense.currency,
+      ...expense.tags,
+    ),
+  );
+  const noRecordMatches =
+    hasSearch && data !== undefined && !loading && visibleRecords.length === 0;
+  const noDetachedExpenseMatches =
+    hasSearch &&
+    unassigned.data !== undefined &&
+    !unassigned.loading &&
+    visibleDetachedExpenses.length === 0;
+  const allSelected =
+    visibleRecords.length > 0 && visibleRecords.every((record) => selected.has(record.id));
+  const allDetachedExpensesSelected =
+    visibleDetachedExpenses.length > 0 &&
+    visibleDetachedExpenses.every((expense) => selectedExpenses.has(expense.id));
   const knownTags = [...new Set(records.flatMap((record) => record.tags))];
   const currency = records[0]?.currency ?? 'CAD';
   const totals = records.reduce(
@@ -92,26 +128,35 @@ export function MiscellaneousPage() {
           commission.
         </p>
       </div>
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button type="button" className="button" onClick={() => setFormState({ kind: 'create' })}>
-            Add <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selected.size === 0}
-            onClick={() =>
-              setDeleteTarget({
-                kind: 'records',
-                records: records.filter((record) => selected.has(record.id)),
-              })
-            }
-          >
-            Bulk Delete{selected.size > 0 && ` (${selected.size})`} <TrashIcon />
-          </button>
-        </div>
-      </div>
+      <Toolbar
+        search={
+          <div className="search">
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(event) => {
+                setSearchInput(event.target.value);
+                setSelected(new Set());
+                setSelectedExpenses(new Set());
+                setDeleteTarget(null);
+              }}
+              aria-label="Search miscellaneous records"
+              placeholder="Search"
+            />
+          </div>
+        }
+        onAdd={() => setFormState({ kind: 'create' })}
+        selectedCount={selected.size}
+        onDelete={() =>
+          setDeleteTarget({
+            kind: 'records',
+            records: records.filter((record) => selected.has(record.id)),
+          })
+        }
+      />
+      {hasSearch && (
+        <p className="muted">Totals include all loaded miscellaneous groups, not just matches.</p>
+      )}
       {error && (
         <div className="banner banner--error" role="alert">
           {error}{' '}
@@ -121,7 +166,7 @@ export function MiscellaneousPage() {
         </div>
       )}
       <div className={`table-wrap${loading && data ? ' is-loading' : ''}`}>
-        <table className="table">
+        <table className="table table--horizontal-scroll">
           <thead>
             <tr>
               <th className="table__check">
@@ -130,7 +175,7 @@ export function MiscellaneousPage() {
                   checked={allSelected}
                   onChange={() =>
                     setSelected(
-                      allSelected ? new Set() : new Set(records.map((record) => record.id)),
+                      allSelected ? new Set() : new Set(visibleRecords.map((record) => record.id)),
                     )
                   }
                   aria-label="Select all miscellaneous records"
@@ -148,7 +193,7 @@ export function MiscellaneousPage() {
             </tr>
           </thead>
           <tbody>
-            {records.map((record) => (
+            {visibleRecords.map((record) => (
               <tr
                 key={record.id}
                 className="table__row"
@@ -180,7 +225,7 @@ export function MiscellaneousPage() {
                     {record.name}
                   </Link>
                 </td>
-                <td>{formatDate(record.receivedOn)}</td>
+                <td className="table__nowrap">{formatDate(record.receivedOn)}</td>
                 <td>
                   <TagList tags={record.tags} />
                 </td>
@@ -203,8 +248,15 @@ export function MiscellaneousPage() {
                 </td>
               </tr>
             ))}
+            {noRecordMatches && (
+              <tr>
+                <td className="table__no-matches" colSpan={10}>
+                  No matches
+                </td>
+              </tr>
+            )}
           </tbody>
-          {records.length > 0 && (
+          {records.length > 0 && !noRecordMatches && (
             <tfoot>
               <tr>
                 <th scope="row" colSpan={5}>
@@ -220,7 +272,7 @@ export function MiscellaneousPage() {
           )}
         </table>
         {!data && loading && <p className="empty-state">Loading…</p>}
-        {data && records.length === 0 && (
+        {!hasSearch && data && records.length === 0 && (
           <div className="empty-state">
             <p>Add a miscellaneous group to track its sales and expenses</p>
             <button
@@ -239,38 +291,30 @@ export function MiscellaneousPage() {
           <p className="muted">
             These expenses remain after their group was deleted and aren’t included in totals.
           </p>
-          <div className="toolbar">
-            <button
-              type="button"
-              className="button button--secondary"
-              disabled={selectedExpenses.size === 0}
-              onClick={() =>
-                setDeleteTarget({
-                  kind: 'expenses',
-                  expenses: detachedExpenses.filter((expense) => selectedExpenses.has(expense.id)),
-                })
-              }
-            >
-              Delete detached expenses{selectedExpenses.size > 0 && ` (${selectedExpenses.size})`}{' '}
-              <TrashIcon />
-            </button>
-          </div>
+          <Toolbar
+            selectedCount={selectedExpenses.size}
+            onDelete={() =>
+              setDeleteTarget({
+                kind: 'expenses',
+                expenses: visibleDetachedExpenses.filter((expense) =>
+                  selectedExpenses.has(expense.id),
+                ),
+              })
+            }
+          />
           <div className="table-wrap">
-            <table className="table">
+            <table className="table table--horizontal-scroll">
               <thead>
                 <tr>
                   <th className="table__check">
                     <input
                       type="checkbox"
-                      checked={
-                        detachedExpenses.length > 0 &&
-                        detachedExpenses.every((expense) => selectedExpenses.has(expense.id))
-                      }
+                      checked={allDetachedExpensesSelected}
                       onChange={() =>
                         setSelectedExpenses(
-                          detachedExpenses.every((expense) => selectedExpenses.has(expense.id))
+                          allDetachedExpensesSelected
                             ? new Set()
-                            : new Set(detachedExpenses.map((expense) => expense.id)),
+                            : new Set(visibleDetachedExpenses.map((expense) => expense.id)),
                         )
                       }
                       aria-label="Select all detached miscellaneous expenses"
@@ -287,7 +331,7 @@ export function MiscellaneousPage() {
                 </tr>
               </thead>
               <tbody>
-                {detachedExpenses.map((expense) => (
+                {visibleDetachedExpenses.map((expense) => (
                   <tr key={expense.id}>
                     <td className="table__check">
                       <input
@@ -305,7 +349,7 @@ export function MiscellaneousPage() {
                       />
                     </td>
                     <td>{expense.id}</td>
-                    <td>{formatDate(expense.spentOn)}</td>
+                    <td className="table__nowrap">{formatDate(expense.spentOn)}</td>
                     <td>{expense.description || <span className="muted">—</span>}</td>
                     <td>{expense.category || <span className="muted">—</span>}</td>
                     <td>
@@ -327,6 +371,13 @@ export function MiscellaneousPage() {
                     </td>
                   </tr>
                 ))}
+                {noDetachedExpenseMatches && (
+                  <tr>
+                    <td className="table__no-matches" colSpan={9}>
+                      No matches
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

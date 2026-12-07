@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ApiError, getErrorMessage } from '../../api/http';
 import { FormRow } from '../../components/FormRow';
 import { Modal } from '../../components/Modal';
+import { Select } from '../../components/Select';
 import { SelectWithAddRow } from '../../components/SelectWithAddRow';
 import { useCurrency } from '../../hooks/useCurrency';
 import {
@@ -164,7 +165,7 @@ export function OnlineExpenseFormModal({
           </FormRow>
         </>
         <FormRow label="Currency" htmlFor="online-expense-currency">
-          <select
+          <Select
             id="online-expense-currency"
             value={currency}
             onChange={(event) => touch(setCurrency)(event.target.value as CurrencyCode)}
@@ -174,7 +175,7 @@ export function OnlineExpenseFormModal({
                 {code}
               </option>
             ))}
-          </select>
+          </Select>
         </FormRow>
         <FormRow
           label={`Amount (${currency})`}

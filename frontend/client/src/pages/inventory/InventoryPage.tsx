@@ -6,19 +6,28 @@ import {
   bulkSetItemsPublic,
   createItem,
   deleteItem,
+  deleteItemPhoto,
   listItems,
   updateItem,
+  uploadItemPhoto,
 } from '../../api/items';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CsvTransfer } from '../../components/CsvTransfer';
-import { PlusIcon, SearchIcon, TrashIcon } from '../../components/icons';
+import { PlusIcon, TrashIcon } from '../../components/icons';
 import { Pagination } from '../../components/Pagination';
 import { TagList } from '../../components/TagList';
+import { Toolbar } from '../../components/Toolbar';
 import { useAuth } from '../../hooks/useAuth';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useItems } from '../../hooks/useItems';
 import { usePreferences } from '../../hooks/usePreferences';
-import type { Item, ItemInput, ItemSortField, SortOrder } from '../../types';
+import {
+  CURRENCY_CODES,
+  type Item,
+  type ItemInput,
+  type ItemSortField,
+  type SortOrder,
+} from '../../types';
 import { formatCents } from '../../utils/money';
 import { fetchAllPages } from '../../utils/csv';
 import {
@@ -27,7 +36,7 @@ import {
   ITEM_CSV_HEADERS,
   ITEM_IMPORT_HEADERS,
 } from '../../utils/businessCsv';
-import { ItemFormModal } from './ItemFormModal';
+import { ItemFormModal, type PhotoChange } from './ItemFormModal';
 import { TagFilter } from './TagFilter';
 
 const SORTABLE_COLUMNS: { field: ItemSortField; label: string; numeric?: boolean }[] = [
@@ -41,6 +50,12 @@ function formatSize(item: Item): string {
   return item.width != null && item.height != null && item.sizeUnit
     ? `${item.width} × ${item.height} ${item.sizeUnit}`
     : '—';
+}
+
+/** Sends the form's photo change for a saved item; does nothing when the photo is unchanged. */
+async function savePhoto(itemId: number, photo: PhotoChange): Promise<void> {
+  if (photo.kind === 'set') await uploadItemPhoto(itemId, photo.image);
+  else if (photo.kind === 'remove') await deleteItemPhoto(itemId);
 }
 
 type FormState = { mode: 'create' } | { mode: 'edit'; item: Item } | null;
@@ -99,7 +114,8 @@ export function InventoryPage() {
   });
 
   async function importItem(record: Record<string, string>) {
-    return importItemFromCsv(record, updateItem, createItem);
+    const currency = CURRENCY_CODES.find((code) => code === business?.currency) ?? 'CAD';
+    return importItemFromCsv(record, updateItem, createItem, currency);
   }
 
   /** Clicking the current sort column flips its direction; a new column starts ascending. */
@@ -148,10 +164,24 @@ export function InventoryPage() {
     });
   }
 
-  async function handleSave(input: ItemInput) {
-    if (formState?.mode === 'edit') {
-      await updateItem(formState.item.id, { ...input, clearSize: input.width === null });
-    } else await createItem(input);
+  async function handleSave(input: ItemInput, photo: PhotoChange) {
+    const saved =
+      formState?.mode === 'edit'
+        ? await updateItem(formState.item.id, { ...input, clearSize: input.width === null })
+        : await createItem(input);
+
+    try {
+      await savePhoto(saved.id, photo);
+    } catch (error) {
+      // The item is saved but its photo isn't. Keep the form open on the saved item, with the
+      // picked photo still in it, so Save retries as an update instead of creating a duplicate.
+      setFormState({ mode: 'edit', item: saved });
+      reload();
+      throw new Error(`Item saved, but the photo wasn't: ${getErrorMessage(error)}`, {
+        cause: error,
+      });
+    }
+
     setFormState(null);
     reload();
   }
@@ -224,8 +254,80 @@ export function InventoryPage() {
         <p className="muted">A view of your current inventory.</p>
       </div>
 
-      <div className="toolbar">
-        <div className="toolbar__actions">
+      <Toolbar
+        filters={
+          <div className="inventory-filters">
+            <TagFilter
+              value={tagFilter}
+              onChange={(tags) => {
+                setTagFilter(tags);
+                setPage(1);
+              }}
+            />
+            {tagFilter.length > 0 && (
+              <button
+                type="button"
+                className="link-button filter-reset"
+                onClick={() => {
+                  setTagFilter([]);
+                  setPage(1);
+                }}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        }
+        activeFilterCount={tagFilter.length}
+        selectedCount={selected.size}
+        onAdd={() => setFormState({ mode: 'create' })}
+        onDelete={() => setDeleteTarget({ kind: 'bulk', ids: [...selected.keys()] })}
+        profileActions={
+          selected.size > 0 ? (
+            <>
+              <button
+                type="button"
+                className="button button--ghost"
+                disabled={toShow.length === 0 || visibilityBusy}
+                onClick={() => void setSelectedPublic(true)}
+                aria-label={`Show on profile${toShow.length > 0 ? ` (${toShow.length})` : ''}`}
+              >
+                <span className="toolbar__profile-label">
+                  Show on profile{toShow.length > 0 && ` (${toShow.length})`}
+                </span>
+                <span className="toolbar__profile-compact">Show</span>
+              </button>
+              <button
+                type="button"
+                className="button button--ghost"
+                disabled={toHide.length === 0 || visibilityBusy}
+                onClick={() => void setSelectedPublic(false)}
+                aria-label={`Hide from profile${toHide.length > 0 ? ` (${toHide.length})` : ''}`}
+              >
+                <span className="toolbar__profile-label">
+                  Hide from profile{toHide.length > 0 && ` (${toHide.length})`}
+                </span>
+                <span className="toolbar__profile-compact">Hide</span>
+              </button>
+            </>
+          ) : undefined
+        }
+        search={
+          <div className="search">
+            <input
+              id="inventory-search"
+              type="search"
+              placeholder="Search"
+              value={searchInput}
+              onChange={(event) => {
+                setSearchInput(event.target.value);
+                setPage(1);
+              }}
+              aria-label="Search items by name or tag"
+            />
+          </div>
+        }
+        transfer={
           <CsvTransfer
             filename="inventory"
             headers={ITEM_CSV_HEADERS}
@@ -239,62 +341,8 @@ export function InventoryPage() {
             importRow={importItem}
             onImported={reload}
           />
-          <button type="button" className="button" onClick={() => setFormState({ mode: 'create' })}>
-            Add <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selected.size === 0}
-            onClick={() => setDeleteTarget({ kind: 'bulk', ids: [...selected.keys()] })}
-          >
-            Bulk Delete{selected.size > 0 && ` (${selected.size})`} <TrashIcon />
-          </button>
-          {/* Each is enabled only when some selected item would change; the count is how many. */}
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={toShow.length === 0 || visibilityBusy}
-            onClick={() => void setSelectedPublic(true)}
-          >
-            Show on profile{toShow.length > 0 && ` (${toShow.length})`}
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={toHide.length === 0 || visibilityBusy}
-            onClick={() => void setSelectedPublic(false)}
-          >
-            Hide from profile{toHide.length > 0 && ` (${toHide.length})`}
-          </button>
-        </div>
-        <div className="toolbar__filters">
-          <TagFilter
-            value={tagFilter}
-            onChange={(tags) => {
-              setTagFilter(tags);
-              setPage(1);
-            }}
-          />
-          <div className="search-field">
-            <label htmlFor="inventory-search">Search</label>
-            <div className="search">
-              <input
-                id="inventory-search"
-                type="search"
-                placeholder="Search"
-                value={searchInput}
-                onChange={(event) => {
-                  setSearchInput(event.target.value);
-                  setPage(1);
-                }}
-                aria-label="Search items by name or tag"
-              />
-              <SearchIcon />
-            </div>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       {visibilityResult && 'error' in visibilityResult && (
         <p className="form-error" role="alert">
@@ -359,7 +407,7 @@ export function InventoryPage() {
                 );
               })}
               <th className="numeric">Amount sold</th>
-              <th className="numeric">Total</th>
+              <th className="numeric">Total sold</th>
               <th>Size</th>
               <th>Tags</th>
               <th className="table__action">Delete</th>
@@ -391,6 +439,9 @@ export function InventoryPage() {
                 </td>
                 <td>{item.id}</td>
                 <td>
+                  {item.photoUrl && (
+                    <img className="item-thumb" src={item.photoUrl} alt="" loading="lazy" />
+                  )}
                   {item.name}
                   {item.isPublic && <span className="public-marker">Public</span>}
                   {!item.isActive && <span className="public-marker">Inactive</span>}

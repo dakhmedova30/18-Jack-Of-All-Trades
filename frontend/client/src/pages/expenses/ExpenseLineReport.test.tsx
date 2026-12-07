@@ -63,4 +63,21 @@ describe('ExpenseLineReportView', () => {
     expect(onOpenExpense).toHaveBeenCalledWith(13);
     expect(screen.getByText(/Postage/)).toBeInTheDocument();
   });
+
+  it('uses the singular line label when there is one report line', () => {
+    render(
+      <ExpenseLineReportView
+        lines={[lines[0]]}
+        mode="category"
+        currency="CAD"
+        formatDate={(value) => value.slice(0, 10)}
+        selectedIds={new Set()}
+        onToggleExpense={vi.fn()}
+        onOpenExpense={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('1 line')).toBeInTheDocument();
+    expect(screen.queryByText('1 lines')).toBeNull();
+  });
 });

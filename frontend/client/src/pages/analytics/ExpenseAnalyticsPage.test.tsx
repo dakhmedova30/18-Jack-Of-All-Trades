@@ -429,17 +429,19 @@ describe('ExpenseAnalyticsPage charts', () => {
 
       // The tags are the ones expenses have, with "Untagged" as the charts name those without.
       const { filters, button } = await openTags();
+      const menu = screen.getByRole('group', { name: 'Tags' });
       expect(
-        within(filters)
+        within(menu)
           .getAllByRole('checkbox')
           .map((box) => box.parentElement!.textContent),
       ).toEqual(['All tags', 'rent', 'stock', 'Untagged']);
 
-      await user.click(within(filters).getByRole('checkbox', { name: 'stock' }));
+      await user.click(screen.getByRole('checkbox', { name: 'stock' }));
       await waitFor(() =>
         expect(analyticsApi.getExpenseTrends).toHaveBeenLastCalledWith(DEFAULT_PERIOD, ['stock']),
       );
       expect(button).toHaveAccessibleName('Tags stock');
+      await user.click(button);
       const overview = await findCard('Expenses by month');
       expect(await overview.findByText('"stock" only')).toBeInTheDocument();
       expect(
@@ -452,7 +454,7 @@ describe('ExpenseAnalyticsPage charts', () => {
       expect(screen.queryByRole('heading', { name: 'Spending by tag' })).not.toBeInTheDocument();
 
       // Two tags: a line each, and compared with each other, but still no profit.
-      await user.click(within(filters).getByRole('checkbox', { name: 'rent' }));
+      await user.click(screen.getByRole('checkbox', { name: 'rent' }));
       await waitFor(() =>
         expect(analyticsApi.getExpenseTrends).toHaveBeenLastCalledWith(DEFAULT_PERIOD, [
           'rent',
@@ -487,8 +489,8 @@ describe('ExpenseAnalyticsPage charts', () => {
       );
       render(<ExpenseAnalyticsPage />, { wrapper: Providers });
 
-      const { filters } = await openTags();
-      await user.click(within(filters).getByRole('checkbox', { name: 'Untagged' }));
+      await openTags();
+      await user.click(screen.getByRole('checkbox', { name: 'Untagged' }));
       const card = await findCard('Expense trends');
       expect(
         await card.findByText(/^No \u201cUntagged\u201d expenses from .*other tags/),

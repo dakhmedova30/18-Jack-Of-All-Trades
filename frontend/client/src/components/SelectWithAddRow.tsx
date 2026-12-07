@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { getErrorMessage } from '../api/http';
+import { Select } from './Select';
 import { PlusIcon } from './icons';
 
 interface SelectWithAddRowProps {
@@ -91,7 +92,7 @@ export function SelectWithAddRow({
 
         {options && newName === null && (
           <div className="select-add">
-            <select
+            <Select
               id={id}
               value={value}
               onChange={(event) => onChange(event.target.value)}
@@ -105,7 +106,7 @@ export function SelectWithAddRow({
                   {option.label}
                 </option>
               ))}
-            </select>
+            </Select>
             <button
               type="button"
               className="link-button select-add__add"

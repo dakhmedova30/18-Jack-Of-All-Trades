@@ -66,6 +66,15 @@ export function updateItem(id: number, changes: ItemUpdateInput): Promise<Item> 
   return apiRequest(`/items/${id}`, { method: 'PATCH', json: changes });
 }
 
+/** Sets or replaces an item's photo (a JPEG, PNG or WebP of at most 512 KB). */
+export function uploadItemPhoto(id: number, image: Blob): Promise<{ photoUrl: string }> {
+  return apiRequest(`/items/${id}/photo`, { method: 'PUT', blob: image });
+}
+
+export function deleteItemPhoto(id: number): Promise<{ photoUrl: null }> {
+  return apiRequest(`/items/${id}/photo`, { method: 'DELETE' });
+}
+
 export function deleteItem(id: number): Promise<void> {
   return apiRequest(`/items/${id}`, { method: 'DELETE' });
 }

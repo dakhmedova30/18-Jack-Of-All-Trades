@@ -43,10 +43,17 @@ export async function resizeToSquareJpeg(file: File, size = 256): Promise<Blob> 
 }
 
 /**
- * Scales an image down to fit inside `maxWidth` x `maxHeight` (never up), keeping its shape and any
- * transparency. Returned as WebP, or PNG on browsers that can't encode WebP. For logos.
+ * Scales an image down to fit inside `maxWidth` x `maxHeight` (never up), keeping its shape.
+ * As WebP (the default, for logos) it keeps any transparency, but browsers that can't encode WebP
+ * (Safari) give a PNG, which is large for a photo. As JPEG (for product photos) it stays small
+ * everywhere, and transparent areas become white.
  */
-export async function resizeToFit(file: File, maxWidth = 600, maxHeight = 300): Promise<Blob> {
+export async function resizeToFit(
+  file: File,
+  maxWidth = 600,
+  maxHeight = 300,
+  type: 'image/webp' | 'image/jpeg' = 'image/webp',
+): Promise<Blob> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
@@ -60,14 +67,18 @@ export async function resizeToFit(file: File, maxWidth = 600, maxHeight = 300): 
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
   const context = canvas.getContext('2d');
   if (!context) throw new Error("Your browser can't process images");
+  if (type === 'image/jpeg') {
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("Couldn't process that image"))),
-      'image/webp',
-      0.9,
+      type,
+      type === 'image/jpeg' ? 0.85 : 0.9,
     );
   });
 }

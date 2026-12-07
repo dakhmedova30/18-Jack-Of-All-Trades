@@ -74,6 +74,8 @@ export interface Item {
   amountSold: number;
   /** Inactive items stay in history but can't be sold. */
   isActive: boolean;
+  /** e.g. "/api/items/7/photo?v=1761750000000"; null when the item has no photo. */
+  photoUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }

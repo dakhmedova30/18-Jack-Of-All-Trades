@@ -7,6 +7,7 @@ import * as authApi from '../../api/auth';
 import * as itemApi from '../../api/items';
 import { testItem } from '../../test/fixtures';
 import { PageProviders } from '../../test/providers';
+import { resizeToFit } from '../../utils/resizeImage';
 import { InventoryPage } from './InventoryPage';
 
 vi.mock('../../api/auth', () => ({
@@ -21,6 +22,13 @@ vi.mock('../../api/items', () => ({
   listItems: vi.fn(),
   listItemTags: vi.fn(),
   updateItem: vi.fn(),
+  uploadItemPhoto: vi.fn(),
+  deleteItemPhoto: vi.fn(),
+}));
+
+// jsdom can't decode or draw images, so the resize is faked.
+vi.mock('../../utils/resizeImage', () => ({
+  resizeToFit: vi.fn(),
 }));
 
 /** The bulk show/hide message links to Settings, so that test needs a router too. */
@@ -33,8 +41,10 @@ function RoutedPageProviders({ children }: { children: ReactNode }) {
 }
 
 describe('InventoryPage', () => {
+  vi.mocked(itemApi.listItemTags).mockResolvedValue([]);
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(itemApi.listItemTags).mockResolvedValue([]);
     vi.mocked(authApi.getCurrentBusiness).mockResolvedValue(undefined);
     vi.mocked(itemApi.listItems).mockResolvedValue({
       data: [testItem],
@@ -43,7 +53,6 @@ describe('InventoryPage', () => {
       total: 1,
       totalPages: 1,
     });
-    vi.mocked(itemApi.listItemTags).mockResolvedValue([]);
   });
 
   it('loads and displays items, and opens and cancels the add form', async () => {
@@ -52,6 +61,7 @@ describe('InventoryPage', () => {
 
     expect(await screen.findByText('Tea')).toBeInTheDocument();
     expect(screen.getByText('4.50 CAD')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Total sold' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByRole('dialog', { name: 'Add new item' })).toBeInTheDocument();
@@ -75,10 +85,17 @@ describe('InventoryPage', () => {
       total: 0,
       totalPages: 1,
     });
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tags All tags' }));
     await user.click(await screen.findByRole('checkbox', { name: /^stickers/ }));
+    expect(screen.getByRole('button', { name: 'Tags stickers' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     await user.click(screen.getByRole('checkbox', { name: /^prints/ }));
 
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument();
     await waitFor(() =>
       expect(itemApi.listItems).toHaveBeenLastCalledWith(
         expect.objectContaining({ page: 1, tags: ['stickers', 'prints'] }),
@@ -87,6 +104,15 @@ describe('InventoryPage', () => {
     expect(screen.getByRole('button', { name: 'Tags 2 tags' })).toBeInTheDocument();
     expect(await screen.findByText('No items with those tags.')).toBeInTheDocument();
     expect(screen.queryByText('Add a new item into the table')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tags All tags' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(itemApi.listItems).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, tags: [] }),
+      ),
+    );
   });
 
   it('shows an error when saving a new item fails', async () => {
@@ -98,7 +124,7 @@ describe('InventoryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Coffee');
     await user.type(screen.getByRole('textbox', { name: 'Qty' }), '5');
-    await user.type(screen.getByRole('textbox', { name: /^Price \(CAD\)/ }), '3.25');
+    await user.type(screen.getByRole('textbox', { name: /^Unit price \(CAD\)/ }), '3.25');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Could not save item')).toBeInTheDocument();
@@ -120,6 +146,47 @@ describe('InventoryPage', () => {
     );
   });
 
+  it('keeps the form open on the saved item when its photo fails, so Save retries the photo', async () => {
+    const user = userEvent.setup();
+    URL.createObjectURL = vi.fn(() => 'blob:preview');
+    URL.revokeObjectURL = vi.fn();
+    const photo = new Blob(['jpeg'], { type: 'image/jpeg' });
+    vi.mocked(resizeToFit).mockResolvedValue(photo);
+    const created = { ...testItem, id: 2, name: 'Coffee' };
+    vi.mocked(itemApi.createItem).mockResolvedValue(created);
+    vi.mocked(itemApi.updateItem).mockResolvedValue(created);
+    vi.mocked(itemApi.uploadItemPhoto)
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValueOnce({ photoUrl: '/api/items/2/photo?v=1' });
+    render(<InventoryPage />, { wrapper: PageProviders });
+
+    await screen.findByText('Tea');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Coffee');
+    await user.type(screen.getByRole('textbox', { name: 'Qty' }), '5');
+    await user.type(screen.getByRole('textbox', { name: /^Unit price \(CAD\)/ }), '3.25');
+    await user.upload(
+      screen.getByLabelText('Choose a photo'),
+      new File(['png'], 'coffee.png', { type: 'image/png' }),
+    );
+    await screen.findByRole('img', { name: 'Photo of Coffee' });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText("Item saved, but the photo wasn't: Network error"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Modify item' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Modify item' })).not.toBeInTheDocument(),
+    );
+    expect(itemApi.createItem).toHaveBeenCalledTimes(1);
+    expect(itemApi.updateItem).toHaveBeenCalledWith(2, expect.objectContaining({ name: 'Coffee' }));
+    expect(itemApi.uploadItemPhoto).toHaveBeenLastCalledWith(2, photo);
+  });
+
   it('does not send an old CSV stock quantity when importing an existing item', async () => {
     const user = userEvent.setup();
     vi.mocked(itemApi.updateItem).mockResolvedValue(testItem);
@@ -128,10 +195,16 @@ describe('InventoryPage', () => {
     const csv = 'id,name,quantity,unitPriceCents,tags,note,isPublic\n1,Tea,15,450,[],old,false';
     const file = new File([csv], 'inventory.csv', { type: 'text/csv' });
     Object.defineProperty(file, 'text', { value: async () => csv });
+    const transferTrigger = screen.getByRole('button', { name: 'Import or export CSV' });
+    await user.click(transferTrigger);
+    await user.click(screen.getByRole('button', { name: 'Import CSV' }));
+    expect(transferTrigger).toHaveAttribute('aria-expanded', 'false');
     await user.upload(screen.getByLabelText('Import inventory CSV'), file);
     const dialog = await screen.findByRole('dialog', { name: 'Confirm CSV Import' });
+    expect(transferTrigger).toHaveAttribute('aria-expanded', 'false');
     await user.click(within(dialog).getByRole('button', { name: 'Import CSV' }));
     await waitFor(() => expect(itemApi.updateItem).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(transferTrigger).toHaveAttribute('aria-expanded', 'false'));
     expect(itemApi.updateItem).toHaveBeenCalledWith(1, {
       name: 'Tea',
       unitPriceCents: 450,
@@ -139,6 +212,45 @@ describe('InventoryPage', () => {
       note: 'old',
       isPublic: false,
     });
+  });
+
+  it('keeps the CSV popup closed when its confirmation dialog is cancelled', async () => {
+    const user = userEvent.setup();
+    render(<InventoryPage />, { wrapper: PageProviders });
+    await screen.findByText('Tea');
+    const csv = 'id,name,quantity,unitPriceCents,tags,note,isPublic\n1,Tea,15,450,[],old,false';
+    const file = new File([csv], 'inventory.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'text', { value: async () => csv });
+    const transferTrigger = screen.getByRole('button', { name: 'Import or export CSV' });
+    await user.click(transferTrigger);
+    await user.click(screen.getByRole('button', { name: 'Import CSV' }));
+    await user.upload(screen.getByLabelText('Import inventory CSV'), file);
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm CSV Import' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Confirm CSV Import' })).not.toBeInTheDocument();
+    expect(transferTrigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('reopens the CSV popup to show an import validation error', async () => {
+    const user = userEvent.setup();
+    render(<InventoryPage />, { wrapper: PageProviders });
+    await screen.findByText('Tea');
+    const csv = 'id,name\n1,Tea';
+    const file = new File([csv], 'inventory.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'text', { value: async () => csv });
+    const transferTrigger = screen.getByRole('button', { name: 'Import or export CSV' });
+    await user.click(transferTrigger);
+    await user.click(screen.getByRole('button', { name: 'Import CSV' }));
+    expect(transferTrigger).toHaveAttribute('aria-expanded', 'false');
+
+    await user.upload(screen.getByLabelText('Import inventory CSV'), file);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Missing required column(s): quantity, unitPriceCents, tags, note, isPublic.',
+    );
+    expect(transferTrigger).toHaveAttribute('aria-expanded', 'true');
   });
 
   /** The stock shown in the Qty column of `name`'s row. */
@@ -165,7 +277,7 @@ describe('InventoryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Coffee');
     await user.type(screen.getByRole('textbox', { name: 'Qty' }), '5');
-    await user.type(screen.getByRole('textbox', { name: /^Price \(CAD\)/ }), '3.25');
+    await user.type(screen.getByRole('textbox', { name: /^Unit price \(CAD\)/ }), '3.25');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(itemApi.createItem).toHaveBeenCalledWith(
@@ -210,8 +322,7 @@ describe('InventoryPage', () => {
     render(<InventoryPage />, { wrapper: RoutedPageProviders });
 
     await screen.findByText('Tea');
-    const show = screen.getByRole('button', { name: 'Show on profile' });
-    expect(show).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Show on profile/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name: 'Select Tea' }));
     await user.click(screen.getByRole('button', { name: 'Show on profile (1)' }));
@@ -225,7 +336,7 @@ describe('InventoryPage', () => {
       '/settings/profile',
     );
     // The selection is cleared once the change is saved.
-    expect(screen.getByRole('button', { name: 'Show on profile' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Show on profile/ })).not.toBeInTheDocument();
   });
 
   it('shows an error when changing visibility fails', async () => {

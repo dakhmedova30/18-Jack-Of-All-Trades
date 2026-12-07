@@ -1,17 +1,19 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authApi from '../../api/auth';
 import * as itemApi from '../../api/items';
+import { testItem } from '../../test/fixtures';
 import { PageProviders } from '../../test/providers';
 import type { ItemInput } from '../../types';
-import { ItemFormModal } from './ItemFormModal';
+import { resizeToFit } from '../../utils/resizeImage';
+import { ItemFormModal, type PhotoChange } from './ItemFormModal';
 
 // Required fields' labels end in a "*" that screen readers skip, and the price label also has
 // a range hint, so fields are found by their accessible name rather than the label's full text.
 const nameField = () => screen.getByRole('textbox', { name: 'Name' });
 const qtyField = () => screen.getByRole('textbox', { name: 'Qty' });
-const priceField = () => screen.getByRole('textbox', { name: /^Price \(CAD\)/ });
+const priceField = () => screen.getByRole('textbox', { name: /^Unit price \(CAD\)/ });
 
 // The form shows prices in the account's currency, read through the login provider.
 vi.mock('../../api/auth', () => ({
@@ -22,10 +24,22 @@ vi.mock('../../api/items', () => ({
   listItemTags: vi.fn(),
 }));
 
+// jsdom can't decode or draw images, so the resize is faked.
+vi.mock('../../utils/resizeImage', () => ({
+  resizeToFit: vi.fn(),
+}));
+
 describe('ItemFormModal', () => {
   beforeEach(() => {
     vi.mocked(authApi.getCurrentBusiness).mockResolvedValue(undefined);
     vi.mocked(itemApi.listItemTags).mockResolvedValue([{ name: 'Drinks', itemCount: 1 }]);
+    // jsdom has no object URLs.
+    URL.createObjectURL = vi.fn(() => 'blob:preview');
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  afterEach(() => {
+    vi.mocked(resizeToFit).mockReset();
   });
 
   it('shows validation errors and does not submit invalid input', async () => {
@@ -90,19 +104,76 @@ describe('ItemFormModal', () => {
     await user.click(screen.getByRole('checkbox', { name: /Show on my public profile/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(onSubmit).toHaveBeenCalledWith({
-      name: 'Tea',
-      quantity: 12,
-      unitPriceCents: 450,
-      currency: 'CAD',
-      width: null,
-      height: null,
-      sizeUnit: null,
-      amountSold: 0,
-      tags: ['Drinks', 'Tea'],
-      note: 'Loose leaf',
-      isPublic: true,
-      isActive: true,
+    expect(onSubmit).toHaveBeenCalledWith(
+      {
+        name: 'Tea',
+        quantity: 12,
+        unitPriceCents: 450,
+        currency: 'CAD',
+        width: null,
+        height: null,
+        sizeUnit: null,
+        amountSold: 0,
+        tags: ['Drinks', 'Tea'],
+        note: 'Loose leaf',
+        isPublic: true,
+        isActive: true,
+      },
+      { kind: 'keep' },
+    );
+  });
+
+  it('previews a picked photo and submits it shrunk to a JPEG', async () => {
+    const user = userEvent.setup();
+    const resized = new Blob(['jpeg'], { type: 'image/jpeg' });
+    vi.mocked(resizeToFit).mockResolvedValue(resized);
+    const onSubmit = vi
+      .fn<(_input: ItemInput, _photo: PhotoChange) => Promise<void>>()
+      .mockResolvedValue();
+    render(<ItemFormModal onCancel={vi.fn()} onSubmit={onSubmit} />, { wrapper: PageProviders });
+
+    expect(screen.getByText('No photo')).toBeInTheDocument();
+    await user.type(nameField(), 'Tea');
+    await user.type(qtyField(), '1');
+    await user.type(priceField(), '2');
+    const picked = new File(['big photo'], 'tea.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText('Choose a photo'), picked);
+
+    expect(await screen.findByRole('img', { name: 'Photo of Tea' })).toHaveAttribute(
+      'src',
+      'blob:preview',
+    );
+    expect(resizeToFit).toHaveBeenCalledWith(picked, 1000, 1000, 'image/jpeg');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Tea' }), {
+      kind: 'set',
+      image: resized,
+      previewUrl: 'blob:preview',
+    });
+  });
+
+  it("shows an item's saved photo and can remove it", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi
+      .fn<(_input: ItemInput, _photo: PhotoChange) => Promise<void>>()
+      .mockResolvedValue();
+    const item = { ...testItem, name: 'Mug', photoUrl: '/api/items/1/photo?v=1' };
+    render(<ItemFormModal item={item} onCancel={vi.fn()} onSubmit={onSubmit} />, {
+      wrapper: PageProviders,
+    });
+
+    expect(screen.getByRole('img', { name: 'Photo of Mug' })).toHaveAttribute(
+      'src',
+      '/api/items/1/photo?v=1',
+    );
+    await user.click(screen.getByRole('button', { name: 'Remove photo' }));
+    expect(screen.queryByRole('img', { name: 'Photo of Mug' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload photo' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Mug' }), {
+      kind: 'remove',
     });
   });
 });

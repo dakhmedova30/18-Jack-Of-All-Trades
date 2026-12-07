@@ -11,7 +11,9 @@ import {
 } from '../../api/onlineShop';
 import { bulkDeleteSales, createSale, deleteSale, listSales, updateSale } from '../../api/sales';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { PlusIcon, TrashIcon } from '../../components/icons';
+import { DetailTableSection } from '../../components/DetailTableSection';
+import { TrashIcon } from '../../components/icons';
+import { Toolbar } from '../../components/Toolbar';
 import { TagList } from '../../components/TagList';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useLoad } from '../../hooks/useLoad';
@@ -37,6 +39,10 @@ function toggle(set: Set<number>, id: number): Set<number> {
   if (next.has(id)) next.delete(id);
   else next.add(id);
   return next;
+}
+
+function matchCountLabel(count: number): string {
+  return `${count} ${count === 1 ? 'match' : 'matches'}`;
 }
 
 export function OnlineMonthPage() {
@@ -77,6 +83,7 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
   );
   const expenses = useLoad(() => listOnlineExpenses(month), [month]);
   const allExpenses = useLoad(() => listOnlineExpenses());
+  const [searchInput, setSearchInput] = useState('');
   const [selectedSales, setSelectedSales] = useState<Set<number>>(new Set());
   const [selectedExpenses, setSelectedExpenses] = useState<Set<number>>(new Set());
   const [formState, setFormState] = useState<FormState>(null);
@@ -84,6 +91,26 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
 
   const saleRows = (sales.data?.data ?? []).filter((sale) => sale.marketId === null);
   const expenseRows = expenses.data ?? [];
+  const search = searchInput.trim().toLowerCase();
+  const visibleSaleRows = saleRows.filter((sale) =>
+    [sale.description, ...sale.items.map((item) => item.itemName), ...sale.tags]
+      .join(' ')
+      .toLowerCase()
+      .includes(search),
+  );
+  const visibleExpenseRows = expenseRows.filter((expense) =>
+    [expense.description, expense.category, ...expense.tags]
+      .join(' ')
+      .toLowerCase()
+      .includes(search),
+  );
+  const noSaleMatches =
+    search !== '' && sales.data !== undefined && !sales.loading && visibleSaleRows.length === 0;
+  const noExpenseMatches =
+    search !== '' &&
+    expenses.data !== undefined &&
+    !expenses.loading &&
+    visibleExpenseRows.length === 0;
   const info = summary.data?.find((entry) => entry.month === month);
   const knownTags = [...new Set((allExpenses.data ?? []).flatMap((expense) => expense.tags))];
   const firstOfMonth = `${month}-01`;
@@ -130,12 +157,21 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
   }
 
   const allSalesSelected =
-    saleRows.length > 0 && saleRows.every((sale) => selectedSales.has(sale.id));
+    visibleSaleRows.length > 0 && visibleSaleRows.every((sale) => selectedSales.has(sale.id));
   const allExpensesSelected =
-    expenseRows.length > 0 && expenseRows.every((expense) => selectedExpenses.has(expense.id));
+    visibleExpenseRows.length > 0 &&
+    visibleExpenseRows.every((expense) => selectedExpenses.has(expense.id));
+  const salesCaption =
+    search && sales.data !== undefined
+      ? `Sales, ${matchCountLabel(visibleSaleRows.length)}`
+      : 'Sales';
+  const expensesCaption =
+    search && expenses.data !== undefined
+      ? `Expenses, ${matchCountLabel(visibleExpenseRows.length)}`
+      : 'Expenses';
 
   return (
-    <section className="page">
+    <section className="page online-month-page">
       <div>
         <p>
           <Link to="/sales/online">← Online Shop</Link>
@@ -150,30 +186,68 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
         </div>
       )}
 
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button
-            type="button"
-            className="button"
-            disabled={onlineChannelId === undefined}
-            onClick={() => setFormState({ kind: 'sale' })}
-          >
-            Add Sale <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selectedSales.size === 0}
-            onClick={() => setDeleteTarget({ kind: 'sale', ids: [...selectedSales] })}
-          >
-            Bulk Delete Sales{selectedSales.size > 0 && ` (${selectedSales.size})`} <TrashIcon />
-          </button>
-        </div>
-      </div>
+      <Toolbar
+        search={
+          <div className="search">
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(event) => {
+                setSearchInput(event.target.value);
+                setSelectedSales(new Set());
+                setSelectedExpenses(new Set());
+                setDeleteTarget(null);
+              }}
+              aria-label="Search sales and expenses"
+              placeholder="Search sales and expenses"
+            />
+          </div>
+        }
+        selectedCount={0}
+      />
+      {search && <p className="muted">Totals include all entries for the month.</p>}
 
-      <div className={`table-wrap${sales.loading && sales.data ? ' is-loading' : ''}`}>
+      <DetailTableSection
+        title={
+          <>
+            Sales
+            {search && sales.data !== undefined && (
+              <span className="muted">, {matchCountLabel(visibleSaleRows.length)}</span>
+            )}
+          </>
+        }
+        caption={salesCaption}
+        addLabel="Add sale"
+        addDisabled={onlineChannelId === undefined}
+        onAdd={() => setFormState({ kind: 'sale' })}
+        selectionToolbar={
+          <Toolbar
+            selectedCount={selectedSales.size}
+            onDelete={() => setDeleteTarget({ kind: 'sale', ids: [...selectedSales] })}
+          />
+        }
+        loading={sales.loading && Boolean(sales.data)}
+        emptyMessage={
+          noSaleMatches
+            ? 'No matches'
+            : !search && sales.data && saleRows.length === 0
+              ? 'No online sales this month'
+              : undefined
+        }
+        totals={
+          info && !noSaleMatches
+            ? [
+                {
+                  label: `Total revenue (${info.salesCount} ${info.salesCount === 1 ? 'sale' : 'sales'})`,
+                  amount: formatCents(info.revenueCents, info.currency),
+                },
+              ]
+            : []
+        }
+        totalsLabel="Sales totals"
+      >
         <table className="table">
-          <caption>Sales</caption>
+          <caption className="table__caption--visually-hidden">{salesCaption}</caption>
           <thead>
             <tr>
               <th className="table__check">
@@ -182,7 +256,9 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
                   checked={allSalesSelected}
                   onChange={() =>
                     setSelectedSales(
-                      allSalesSelected ? new Set() : new Set(saleRows.map((s) => s.id)),
+                      allSalesSelected
+                        ? new Set()
+                        : new Set(visibleSaleRows.map((sale) => sale.id)),
                     )
                   }
                   aria-label="Select all sales"
@@ -198,7 +274,7 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
             </tr>
           </thead>
           <tbody>
-            {saleRows.map((sale) => (
+            {visibleSaleRows.map((sale) => (
               <tr
                 key={sale.id}
                 className="table__row"
@@ -222,7 +298,7 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
                   />
                 </td>
                 <td>{sale.id}</td>
-                <td>{formatDate(sale.soldAt)}</td>
+                <td className="table__nowrap">{formatDate(sale.soldAt)}</td>
                 <td className="table__description" title={describeSale(sale)}>
                   {describeSale(sale)}
                 </td>
@@ -247,47 +323,54 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
               </tr>
             ))}
           </tbody>
-          {info && (
-            <tfoot>
-              <tr>
-                <th scope="row" colSpan={6}>
-                  Total revenue ({info.salesCount} sales)
-                </th>
-                <td className="numeric">{formatCents(info.revenueCents, info.currency)}</td>
-                <td />
-              </tr>
-            </tfoot>
-          )}
         </table>
-        {sales.data && saleRows.length === 0 && (
-          <p className="empty-state">No online sales this month</p>
-        )}
-      </div>
+      </DetailTableSection>
 
-      <div className="toolbar">
-        <div className="toolbar__actions">
-          <button
-            type="button"
-            className="button"
-            onClick={() => setFormState({ kind: 'expense' })}
-          >
-            Add Expense <PlusIcon />
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={selectedExpenses.size === 0}
-            onClick={() => setDeleteTarget({ kind: 'expense', ids: [...selectedExpenses] })}
-          >
-            Bulk Delete Expenses{selectedExpenses.size > 0 && ` (${selectedExpenses.size})`}{' '}
-            <TrashIcon />
-          </button>
-        </div>
-      </div>
-
-      <div className={`table-wrap${expenses.loading && expenses.data ? ' is-loading' : ''}`}>
+      <DetailTableSection
+        title={
+          <>
+            Expenses
+            {search && expenses.data !== undefined && (
+              <span className="muted">, {matchCountLabel(visibleExpenseRows.length)}</span>
+            )}
+          </>
+        }
+        caption={expensesCaption}
+        addLabel="Add expense"
+        onAdd={() => setFormState({ kind: 'expense' })}
+        selectionToolbar={
+          <Toolbar
+            selectedCount={selectedExpenses.size}
+            onDelete={() => setDeleteTarget({ kind: 'expense', ids: [...selectedExpenses] })}
+          />
+        }
+        loading={expenses.loading && Boolean(expenses.data)}
+        emptyMessage={
+          noExpenseMatches
+            ? 'No matches'
+            : !search && expenses.data && expenseRows.length === 0
+              ? 'No online expenses this month'
+              : undefined
+        }
+        totals={
+          info
+            ? [
+                ...(!noExpenseMatches
+                  ? [
+                      {
+                        label: 'Total expenses',
+                        amount: formatCents(info.expensesCents, info.currency),
+                      },
+                    ]
+                  : []),
+                { label: 'Profit', amount: formatCents(info.profitCents, info.currency) },
+              ]
+            : []
+        }
+        totalsLabel="Expenses totals"
+      >
         <table className="table">
-          <caption>Expenses</caption>
+          <caption className="table__caption--visually-hidden">{expensesCaption}</caption>
           <thead>
             <tr>
               <th className="table__check">
@@ -296,7 +379,9 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
                   checked={allExpensesSelected}
                   onChange={() =>
                     setSelectedExpenses(
-                      allExpensesSelected ? new Set() : new Set(expenseRows.map((e) => e.id)),
+                      allExpensesSelected
+                        ? new Set()
+                        : new Set(visibleExpenseRows.map((expense) => expense.id)),
                     )
                   }
                   aria-label="Select all expenses"
@@ -313,7 +398,7 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
             </tr>
           </thead>
           <tbody>
-            {expenseRows.map((expense) => (
+            {visibleExpenseRows.map((expense) => (
               <tr
                 key={expense.id}
                 className="table__row"
@@ -337,7 +422,7 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
                   />
                 </td>
                 <td>{expense.id}</td>
-                <td>{formatDate(expense.spentOn)}</td>
+                <td className="table__nowrap">{formatDate(expense.spentOn)}</td>
                 <td>{expense.description || '—'}</td>
                 <td>{expense.category || '—'}</td>
                 <td>
@@ -361,29 +446,8 @@ function ValidOnlineMonthPage({ month }: { month: string }) {
               </tr>
             ))}
           </tbody>
-          {info && (
-            <tfoot>
-              <tr>
-                <th scope="row" colSpan={7}>
-                  Total expenses
-                </th>
-                <td className="numeric">{formatCents(info.expensesCents, info.currency)}</td>
-                <td />
-              </tr>
-              <tr>
-                <th scope="row" colSpan={7}>
-                  Profit
-                </th>
-                <td className="numeric">{formatCents(info.profitCents, info.currency)}</td>
-                <td />
-              </tr>
-            </tfoot>
-          )}
         </table>
-        {expenses.data && expenseRows.length === 0 && (
-          <p className="empty-state">No online expenses this month</p>
-        )}
-      </div>
+      </DetailTableSection>
 
       {formState?.kind === 'sale' && (
         <MarketSaleFormModal
