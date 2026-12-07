@@ -231,7 +231,7 @@ A page customers can read **without logging in**: the business's public details 
 | `GET` | `/api/items/insights` | query: `days` (optional, 1–365), or `from` and `to` (optional dates, both included) | `200` `InventoryInsights` |
 | `GET` | `/api/items/low-stock?limit` | — | `200` `LowStock` |
 | `GET` | `/api/items/tags` | — | `200` `{ name, itemCount }[]`, the tags in use, most used first |
-| `PUT` | `/api/items/tags?name=Old` | `{ "name": "New" }` | `200` `{ name, itemCount }`; renames the tag on every item that has it (an item that already has `New` just loses `Old`), and on discounts that apply to `Old`. `400` invalid name (same rules as an item tag); `404` no item has `Old` |
+| `PUT` | `/api/items/tags?name=Old` | `{ "name": "New" }` | `200` `{ name, itemCount }`; renames the tag on every item that has it (an item that already has `New` just loses `Old`), and on discounts that apply to `Old`. Renaming onto an existing tag merges the two, so the discounts for `Old` then apply to the items tagged `New` as well. Renaming a tag to its own name changes nothing. `400` invalid name (same rules as an item tag); `404` no item has `Old` |
 | `DELETE` | `/api/items/tags?name=Old` | — | `204`; removes the tag from every item that has it (the items stay). Discounts for it keep the tag and apply again once an item has it. `404` no item has it |
 | `GET` | `/api/items/{id}` | — | `200` `Item` |
 | `POST` | `/api/items` | `ItemInput` | `201` `Item` |

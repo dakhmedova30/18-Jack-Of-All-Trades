@@ -56,19 +56,22 @@ public class ItemService {
 
     /**
      * Renames the tag on every item that has it, and on the discounts that apply to it; 404 if
-     * no item has it.
+     * no item has it. Renaming onto a tag that already exists merges the two, discounts included.
+     * Renaming a tag to its own name changes nothing.
      */
     @Transactional
     public ItemTagCount renameTag(String oldName, String newName) {
         int businessId = currentBusiness.id();
-        if (queries.renameTag(businessId, oldName, newName) == 0) {
-            throw new NotFoundException("Tag", oldName);
+        if (!oldName.equals(newName)) {
+            if (queries.renameTag(businessId, oldName, newName) == 0) {
+                throw new NotFoundException("Tag", oldName);
+            }
+            discounts.renameAppliesTo(oldName, newName);
         }
-        discounts.renameAppliesTo(oldName, newName);
         return queries.tagCounts(businessId).stream()
                 .filter(tag -> tag.name().equals(newName))
                 .findFirst()
-                .orElseThrow();
+                .orElseThrow(() -> new NotFoundException("Tag", oldName));
     }
 
     /**
