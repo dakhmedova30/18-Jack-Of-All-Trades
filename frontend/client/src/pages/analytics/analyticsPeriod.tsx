@@ -9,13 +9,22 @@ export const RELOAD_DELAY_MS = 250;
 
 /**
  * The period a page opens with: the 12 calendar months up to the latest record (like the old
- * "12 months" default), starting no earlier than the first record. With no records yet, the 12
- * months up to today.
+ * "12 months" default), starting no earlier than the first record. It ends at today instead when
+ * some records are dated after it (such as an upcoming market's fees); the filter still reaches
+ * them. With no records yet, the 12 months up to today.
  */
-export function defaultPeriod({ firstDate, lastDate, today }: AnalyticsDateRange): DateRange {
-  const to = lastDate ?? today;
+export function defaultPeriod(dates: AnalyticsDateRange): DateRange {
+  const to = defaultEnd(dates);
   const yearBack = startOfMonth(to, -11);
+  const { firstDate } = dates;
   return { from: firstDate && firstDate > yearBack ? firstDate : yearBack, to };
+}
+
+/** The latest record, but no later than today, unless every record is still to come. */
+function defaultEnd({ firstDate, lastDate, today }: AnalyticsDateRange): string {
+  if (!firstDate || !lastDate) return today;
+  if (lastDate <= today || firstDate > today) return lastDate;
+  return today;
 }
 
 /** "from Aug 1, 2025 to Oct 29, 2026" (or "on Oct 29, 2026"), for empty states and insights. */
