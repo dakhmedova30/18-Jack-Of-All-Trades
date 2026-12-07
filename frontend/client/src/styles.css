@@ -4133,6 +4133,51 @@ textarea.settings-row__input {
   padding: 0 0.25rem;
 }
 
+.item-form__photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* The same 4:3 shape as the public profile's tiles, so the owner sees the crop customers get. */
+.item-form__photo-preview {
+  width: 6rem;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--color-surface-alt);
+}
+
+.item-form__photo-preview--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.item-form__photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.item-form__photo-actions > .field-error {
+  flex-basis: 100%;
+}
+
+/* A small photo beside an item's name in the Inventory table. */
+.item-thumb {
+  width: 2rem;
+  height: 2rem;
+  margin-right: 0.5rem;
+  object-fit: cover;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
 /* Inactive or sold-out rows are grayed out but stay clickable. */
 .table__row.is-inactive td {
   color: var(--color-muted);

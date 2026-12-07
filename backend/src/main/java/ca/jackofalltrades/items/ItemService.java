@@ -30,12 +30,15 @@ public class ItemService {
     private final ItemQueries queries;
     private final CurrentBusiness currentBusiness;
     private final BusinessRepository businesses;
+    private final ItemPhotoRepository photos;
 
     public ItemService(
             ItemRepository items,
             ItemQueries queries,
             CurrentBusiness currentBusiness,
-            BusinessRepository businesses) {
+            BusinessRepository businesses,
+            ItemPhotoRepository photos) {
+        this.photos = photos;
         this.businesses = businesses;
         this.items = items;
         this.queries = queries;
@@ -77,7 +80,7 @@ public class ItemService {
     @Transactional(readOnly = true)
     public ItemResponse get(int id) {
         return items.findByIdAndBusinessId(id, currentBusiness.id())
-                .map(ItemResponse::from)
+                .map(item -> ItemResponse.from(item, photos.updatedAt(id)))
                 .orElseThrow(() -> new NotFoundException("Item", id));
     }
 
@@ -135,7 +138,7 @@ public class ItemService {
         item.setSize(input.width(), input.height(), input.sizeUnit());
         item.setAmountSold(input.amountSold());
         item.setActive(input.isActive());
-        return ItemResponse.from(items.saveAndFlush(item));
+        return ItemResponse.from(items.saveAndFlush(item), null);
     }
 
     /**
@@ -181,7 +184,7 @@ public class ItemService {
         if (changes.isPublic() != null) {
             item.setPublic(changes.isPublic());
         }
-        return ItemResponse.from(items.saveAndFlush(item));
+        return ItemResponse.from(items.saveAndFlush(item), photos.updatedAt(id));
     }
 
     /** An item that sales or expenses use can't be deleted; it can be deactivated instead. */

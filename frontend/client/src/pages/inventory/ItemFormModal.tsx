@@ -1,4 +1,11 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { ApiError, getErrorMessage } from '../../api/http';
 import { listItemTags } from '../../api/items';
 import { Modal } from '../../components/Modal';
@@ -20,12 +27,25 @@ import {
   parseDollarsToCents,
 } from '../../utils/money';
 import { hasOnlyItemTagCharacters, ITEM_TAG_CHARACTERS_MESSAGE } from '../../utils/itemTags';
+import { resizeToFit } from '../../utils/resizeImage';
+
+/**
+ * What saving does to the item's photo. The photo is sent after the item is saved, since a new
+ * item has no id until then. `previewUrl` is an object URL for showing the picked image.
+ */
+export type PhotoChange =
+  { kind: 'keep' } | { kind: 'set'; image: Blob; previewUrl: string } | { kind: 'remove' };
+
+/** Bigger than any real photo; the picked image is shrunk well under the server's 512 KB. */
+const MAX_PICKED_BYTES = 10 * 1024 * 1024;
+/** Longest side of a saved photo, in px: sharp on the public profile's tiles, a few hundred KB. */
+const PHOTO_MAX_SIDE = 1000;
 
 interface ItemFormModalProps {
   /** Pass an item to edit it ("Modify item"); omit to create one ("Add new item"). */
   item?: Item;
   onCancel: () => void;
-  onSubmit: (input: ItemInput) => Promise<void>;
+  onSubmit: (input: ItemInput, photo: PhotoChange) => Promise<void>;
 }
 
 type FieldName =
@@ -141,6 +161,8 @@ export function ItemFormModal({ item, onCancel, onSubmit }: ItemFormModalProps) 
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   useEffect(() => {
     listItemTags()
@@ -192,7 +214,7 @@ export function ItemFormModal({ item, onCancel, onSubmit }: ItemFormModalProps) 
     setSubmitting(true);
     setSubmitError(null);
     try {
-      await onSubmit(input);
+      await onSubmit(input, photo);
     } catch (error) {
       if (error instanceof ApiError && error.fieldErrors.length > 0) {
         const serverErrors: FieldErrors = {};
@@ -224,7 +246,12 @@ export function ItemFormModal({ item, onCancel, onSubmit }: ItemFormModalProps) 
           <button type="button" className="button button--ghost" onClick={handleCancel}>
             Cancel
           </button>
-          <button type="submit" form="item-form" className="button" disabled={submitting}>
+          <button
+            type="submit"
+            form="item-form"
+            className="button"
+            disabled={submitting || photoBusy}
+          >
             {submitting ? 'Saving…' : 'Save'}
           </button>
         </>
@@ -239,6 +266,18 @@ export function ItemFormModal({ item, onCancel, onSubmit }: ItemFormModalProps) 
         <FormRow label="Name" htmlFor="item-name" error={errors.name} required>
           <input {...fieldProps('name')} placeholder="Item 1" maxLength={120} required />
         </FormRow>
+
+        <PhotoField
+          savedUrl={item?.photoUrl ?? null}
+          itemName={values.name.trim()}
+          change={photo}
+          busy={photoBusy}
+          onBusyChange={setPhotoBusy}
+          onChange={(change) => {
+            setHasUnsavedInput(true);
+            setPhoto(change);
+          }}
+        />
 
         <FormRow label="Size" htmlFor="item-width" error={errors.width ?? errors.height}>
           <div className="item-form__size">
@@ -391,6 +430,101 @@ export function ItemFormModal({ item, onCancel, onSubmit }: ItemFormModalProps) 
         )}
       </form>
     </Modal>
+  );
+}
+
+interface PhotoFieldProps {
+  /** The item's current photo; null for a new item or one without a photo. */
+  savedUrl: string | null;
+  itemName: string;
+  change: PhotoChange;
+  busy: boolean;
+  onBusyChange: (busy: boolean) => void;
+  onChange: (change: PhotoChange) => void;
+}
+
+/** A preview with Upload / Change / Remove. Nothing is sent until the item is saved. */
+function PhotoField({ savedUrl, itemName, change, busy, onBusyChange, onChange }: PhotoFieldProps) {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const previewUrl =
+    change.kind === 'set' ? change.previewUrl : change.kind === 'remove' ? null : savedUrl;
+
+  function replace(next: PhotoChange) {
+    if (change.kind === 'set') URL.revokeObjectURL(change.previewUrl);
+    onChange(next);
+  }
+
+  async function handlePick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = ''; // so picking the same file again still fires onChange
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return setError('Choose an image file');
+    if (file.size > MAX_PICKED_BYTES) return setError('That image is too large (10 MB max)');
+    setError(null);
+    onBusyChange(true);
+    try {
+      const image = await resizeToFit(file, PHOTO_MAX_SIDE, PHOTO_MAX_SIDE, 'image/jpeg');
+      replace({ kind: 'set', image, previewUrl: URL.createObjectURL(image) });
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      onBusyChange(false);
+    }
+  }
+
+  return (
+    <div className="form-row" role="group" aria-labelledby="item-photo-label">
+      <span className="form-row__label" id="item-photo-label">
+        Photo
+        <span className="field-label__hint">Optional</span>
+      </span>
+      <div className="form-row__control item-form__photo">
+        {previewUrl ? (
+          <img
+            className="item-form__photo-preview"
+            src={previewUrl}
+            alt={itemName ? `Photo of ${itemName}` : 'Item photo'}
+          />
+        ) : (
+          <span className="item-form__photo-preview item-form__photo-preview--empty">No photo</span>
+        )}
+        <div className="item-form__photo-actions">
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(event) => void handlePick(event)}
+            aria-label="Choose a photo"
+          />
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={busy}
+            onClick={() => fileInput.current?.click()}
+          >
+            {busy ? 'Preparing…' : previewUrl ? 'Change photo' : 'Upload photo'}
+          </button>
+          {previewUrl && (
+            <button
+              type="button"
+              className="button button--ghost"
+              disabled={busy}
+              onClick={() => replace(savedUrl ? { kind: 'remove' } : { kind: 'keep' })}
+            >
+              Remove photo
+            </button>
+          )}
+          {error && (
+            <span className="field-error" role="alert">
+              {error}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 

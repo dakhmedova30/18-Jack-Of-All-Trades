@@ -6,8 +6,10 @@ import {
   bulkSetItemsPublic,
   createItem,
   deleteItem,
+  deleteItemPhoto,
   listItems,
   updateItem,
+  uploadItemPhoto,
 } from '../../api/items';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CsvTransfer } from '../../components/CsvTransfer';
@@ -34,7 +36,7 @@ import {
   ITEM_CSV_HEADERS,
   ITEM_IMPORT_HEADERS,
 } from '../../utils/businessCsv';
-import { ItemFormModal } from './ItemFormModal';
+import { ItemFormModal, type PhotoChange } from './ItemFormModal';
 import { TagFilter } from './TagFilter';
 
 const SORTABLE_COLUMNS: { field: ItemSortField; label: string; numeric?: boolean }[] = [
@@ -48,6 +50,12 @@ function formatSize(item: Item): string {
   return item.width != null && item.height != null && item.sizeUnit
     ? `${item.width} × ${item.height} ${item.sizeUnit}`
     : '—';
+}
+
+/** Sends the form's photo change for a saved item; does nothing when the photo is unchanged. */
+async function savePhoto(itemId: number, photo: PhotoChange): Promise<void> {
+  if (photo.kind === 'set') await uploadItemPhoto(itemId, photo.image);
+  else if (photo.kind === 'remove') await deleteItemPhoto(itemId);
 }
 
 type FormState = { mode: 'create' } | { mode: 'edit'; item: Item } | null;
@@ -156,10 +164,24 @@ export function InventoryPage() {
     });
   }
 
-  async function handleSave(input: ItemInput) {
-    if (formState?.mode === 'edit') {
-      await updateItem(formState.item.id, { ...input, clearSize: input.width === null });
-    } else await createItem(input);
+  async function handleSave(input: ItemInput, photo: PhotoChange) {
+    const saved =
+      formState?.mode === 'edit'
+        ? await updateItem(formState.item.id, { ...input, clearSize: input.width === null })
+        : await createItem(input);
+
+    try {
+      await savePhoto(saved.id, photo);
+    } catch (error) {
+      // The item is saved but its photo isn't. Keep the form open on the saved item, with the
+      // picked photo still in it, so Save retries as an update instead of creating a duplicate.
+      setFormState({ mode: 'edit', item: saved });
+      reload();
+      throw new Error(`Item saved, but the photo wasn't: ${getErrorMessage(error)}`, {
+        cause: error,
+      });
+    }
+
     setFormState(null);
     reload();
   }
@@ -417,6 +439,9 @@ export function InventoryPage() {
                 </td>
                 <td>{item.id}</td>
                 <td>
+                  {item.photoUrl && (
+                    <img className="item-thumb" src={item.photoUrl} alt="" loading="lazy" />
+                  )}
                   {item.name}
                   {item.isPublic && <span className="public-marker">Public</span>}
                   {!item.isActive && <span className="public-marker">Inactive</span>}

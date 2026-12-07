@@ -70,7 +70,8 @@ public class ItemQueries {
         String direction = "desc".equals(order) ? "DESC" : "ASC";
         params.put("limit", pageSize);
         params.put("offset", (page - 1) * pageSize);
-        List<ItemResponse> data = jdbcClient.sql("SELECT * FROM items " + where
+        List<ItemResponse> data = jdbcClient.sql("SELECT items.*, (SELECT p.updated_at FROM item_photos p"
+                        + " WHERE p.item_id = items.id) AS photo_updated_at FROM items " + where
                         + " ORDER BY " + SORT_COLUMNS.get(sort) + " " + direction + ", id ASC"
                         + " LIMIT :limit OFFSET :offset")
                 .params(params)
@@ -212,8 +213,10 @@ public class ItemQueries {
 
     private static ItemResponse mapRow(ResultSet rs, int rowNum) throws SQLException {
         Array tags = rs.getArray("tags");
+        int id = rs.getInt("id");
+        OffsetDateTime photoUpdatedAt = rs.getObject("photo_updated_at", OffsetDateTime.class);
         return new ItemResponse(
-                rs.getInt("id"),
+                id,
                 rs.getString("name"),
                 rs.getInt("quantity"),
                 rs.getInt("unit_price_cents"),
@@ -228,6 +231,7 @@ public class ItemQueries {
                 rs.getString("size_unit"),
                 rs.getInt("amount_sold"),
                 rs.getBoolean("is_active"),
+                ItemPhotoResponse.url(id, photoUpdatedAt == null ? null : photoUpdatedAt.toInstant()),
                 rs.getObject("created_at", OffsetDateTime.class).toInstant(),
                 rs.getObject("updated_at", OffsetDateTime.class).toInstant());
     }
