@@ -590,6 +590,7 @@ A library of discounts and charges that market and miscellaneous sales can apply
 | `currency` | Optional; defaults to the account's. Amounts are converted to the sale's currency when applied |
 
 - **How each kind works** on the eligible items (paid `ITEM` units with the `appliesTo` tag), dearest first: `SOLID` takes its amount or percentage off their total. `PRESET` goes through them in groups of `buyCount + getCount` and takes `value` off each of the `getCount` cheapest in a full group (`PERCENT` 100 makes them free). `PER_AMOUNT` repeatedly prices the largest bundle that fits at its tier price.
+- Renaming an item tag (§3) also renames it in `appliesTo`. Deleting a tag doesn't: its discounts keep the tag and apply again once an item has it.
 - Errors: `400 Enter how many to buy and how many to get`, `400 Choose amount or percentage and enter a value`, `400 A percentage can't be more than 100`, `400 Value can have at most 2 decimal places`, `400 Add at least one price break`, `400 Each price break needs a different count`.
 
 ## 5. Expenses: `/api/expenses`
