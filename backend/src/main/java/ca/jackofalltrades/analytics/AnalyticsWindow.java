@@ -18,8 +18,8 @@ import java.util.Locale;
  * English whatever the server locale.
  *
  * @param granularity "day", "week" or "month"
- * @param end the first instant after the window, or null when it has no upper bound (the
- *     "Show by" ranges, which count everything from their start onward, as the demo)
+ * @param end the first instant after the window. The "Show by" ranges end with today, so records
+ *     dated later (such as an upcoming market's fees) don't count yet.
  */
 record AnalyticsWindow(String granularity, List<Bucket> buckets, Instant end) {
 
@@ -33,18 +33,15 @@ record AnalyticsWindow(String granularity, List<Bucket> buckets, Instant end) {
     /** Chosen periods up to this many days (about six months) get one bucket per week. */
     static final int MAX_WEEKLY_DAYS = 183;
 
-    AnalyticsWindow(String granularity, List<Bucket> buckets) {
-        this(granularity, buckets, null);
-    }
-
     /** @param range one of week, month, ytd, 12months */
     static AnalyticsWindow forRange(String range, Instant now) {
         LocalDate today = LocalDate.ofInstant(now, ZoneOffset.UTC);
+        Instant end = startOf(today.plusDays(1));
         return switch (range) {
-            case "week" -> days(today, 7, false);
-            case "month" -> days(today, today.getDayOfMonth(), true);
-            case "ytd" -> months(today, today.getMonthValue());
-            case "12months" -> months(today, 12);
+            case "week" -> days(today, 7, false, end);
+            case "month" -> days(today, today.getDayOfMonth(), true, end);
+            case "ytd" -> months(today, today.getMonthValue(), end);
+            case "12months" -> months(today, 12, end);
             default -> throw new IllegalArgumentException("Unknown range: " + range);
         };
     }
@@ -83,21 +80,20 @@ record AnalyticsWindow(String granularity, List<Bucket> buckets, Instant end) {
     }
 
     /**
-     * The {@code count} calendar months ending with this one, labelled "Jan", like the "12months"
-     * range but ending with this month, so records dated after it don't count.
+     * The {@code count} calendar months up to today, labelled "Jan", like the "12months" range, so
+     * records dated after today don't count yet.
      */
     static AnalyticsWindow lastMonths(LocalDate today, int count) {
-        return new AnalyticsWindow("month", months(today, count).buckets(),
-                startOf(YearMonth.from(today).plusMonths(1).atDay(1)));
+        return months(today, count, startOf(today.plusDays(1)));
     }
 
-    /** The first instant of the window; everything from here on counts, as in the demo. */
+    /** The first instant of the window. */
     Instant start() {
         return buckets.getFirst().start();
     }
 
     /** {@code count} days ending today, labelled "Mon" or, for month-to-date, "13". */
-    private static AnalyticsWindow days(LocalDate today, int count, boolean dayOfMonthLabels) {
+    private static AnalyticsWindow days(LocalDate today, int count, boolean dayOfMonthLabels, Instant end) {
         List<Bucket> buckets = new ArrayList<>();
         for (int i = count - 1; i >= 0; i--) {
             LocalDate day = today.minusDays(i);
@@ -106,18 +102,18 @@ record AnalyticsWindow(String granularity, List<Bucket> buckets, Instant end) {
                     : day.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
             buckets.add(new Bucket(day.toString(), label, day.atStartOfDay(ZoneOffset.UTC).toInstant()));
         }
-        return new AnalyticsWindow("day", buckets);
+        return new AnalyticsWindow("day", buckets, end);
     }
 
     /** {@code count} calendar months ending this month, labelled "Jan". */
-    private static AnalyticsWindow months(LocalDate today, int count) {
+    private static AnalyticsWindow months(LocalDate today, int count, Instant end) {
         List<Bucket> buckets = new ArrayList<>();
         for (int i = count - 1; i >= 0; i--) {
             YearMonth month = YearMonth.from(today).minusMonths(i);
             buckets.add(new Bucket(month.toString(), shortMonth(month),
                     month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant()));
         }
-        return new AnalyticsWindow("month", buckets);
+        return new AnalyticsWindow("month", buckets, end);
     }
 
     private static Instant startOf(LocalDate day) {
