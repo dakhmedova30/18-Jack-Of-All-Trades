@@ -41,7 +41,8 @@ public class ExpenseQueries {
      * Every expense line of every business, from whichever page it was recorded on: Expenses (a
      * restock when it's linked to an item; an expense with no lines is one line of 0), Online
      * Shop, commissions and Miscellaneous, plus each market's table fee and extra expenses, dated
-     * the market's first day. Costs kept as a day count from that day's midnight UTC. Each line
+     * the market's first day (skipped for a market that rejected the business or that it isn't
+     * going to, since those are never paid). Costs kept as a day count from that day's midnight UTC. Each line
      * keeps its record's tags and currency; {@code source} and {@code id} name the record it
      * belongs to. Use it as a FROM item, filtered by {@code x.business_id} (Postgres applies that
      * inside each branch).
@@ -67,11 +68,11 @@ public class ExpenseQueries {
                 UNION ALL
                 SELECT 'market', id, business_id, CAST(start_date AS TIMESTAMP) AT TIME ZONE 'UTC',
                        name || ' table fee', tags, CAST(currency AS TEXT), FALSE, table_fee_cents
-                FROM markets WHERE table_fee_cents > 0
+                FROM markets WHERE table_fee_cents > 0 AND status <> 'REJECTED' AND going <> 'NO'
                 UNION ALL
                 SELECT 'market', id, business_id, CAST(start_date AS TIMESTAMP) AT TIME ZONE 'UTC',
                        name || ' extra expenses', tags, CAST(currency AS TEXT), FALSE, extra_expenses_cents
-                FROM markets WHERE extra_expenses_cents > 0
+                FROM markets WHERE extra_expenses_cents > 0 AND status <> 'REJECTED' AND going <> 'NO'
             ) AS x
             """;
 

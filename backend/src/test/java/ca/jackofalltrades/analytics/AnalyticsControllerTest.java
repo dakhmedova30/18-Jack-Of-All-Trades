@@ -191,7 +191,8 @@ class AnalyticsControllerTest extends PostgresTestBase {
      * One cost from each page besides Expenses, for {@code business}: an Online Shop expense
      * (10 on Oct 5, tagged "fees"), a commission expense (20 on Oct 10) and a miscellaneous one
      * (40 on Oct 12), both untagged, and a market from Oct 20 with an 80 table fee and 160 of
-     * extra expenses, tagged "fair".
+     * extra expenses, tagged "fair". Also two markets whose fees are never paid: one that rejected
+     * the business and one it isn't going to.
      */
     private void insertCostsFromEveryOtherPage(int business) {
         jdbcClient.sql("""
@@ -208,6 +209,12 @@ class AnalyticsControllerTest extends PostgresTestBase {
                         INSERT INTO markets (business_id, name, start_date, end_date, table_fee_cents,
                                              extra_expenses_cents, currency, tags)
                         VALUES (:b, 'Fair', DATE '2026-10-20', DATE '2026-10-21', 80, 160, 'CAD', '{fair}');
+                        INSERT INTO markets (business_id, name, start_date, end_date, table_fee_cents,
+                                             extra_expenses_cents, currency, status, going, tags)
+                        VALUES (:b, 'Rejected', DATE '2026-10-25', DATE '2026-10-25', 1000, 1000, 'CAD',
+                                'REJECTED', 'PENDING', '{skipped}'),
+                               (:b, 'Not going', DATE '2026-10-26', DATE '2026-10-26', 1000, 1000, 'CAD',
+                                'ACCEPTED', 'NO', '{skipped}');
                         """)
                 .param("b", business).update();
     }
