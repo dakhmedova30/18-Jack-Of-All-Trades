@@ -6,8 +6,7 @@ import ca.jackofalltrades.common.api.ConflictException;
 import ca.jackofalltrades.common.api.Images;
 import ca.jackofalltrades.expensetags.ExpenseTagService;
 import ca.jackofalltrades.common.api.UnauthorizedException;
-import java.net.URI;
-import java.net.URISyntaxException;
+import ca.jackofalltrades.common.api.WebAddresses;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Optional;
@@ -113,19 +112,19 @@ public class AuthService {
             business.setDescription(emptyToNull(request.description()));
         }
         if (request.website() != null) {
-            business.setWebsite(emptyToNull(webAddress(request.website(), "Website")));
+            business.setWebsite(emptyToNull(WebAddresses.normalize(request.website(), "Website")));
         }
         if (request.instagram() != null) {
-            business.setInstagram(emptyToNull(webAddress(request.instagram(), "Instagram link")));
+            business.setInstagram(emptyToNull(WebAddresses.normalize(request.instagram(), "Instagram link")));
         }
         if (request.facebook() != null) {
-            business.setFacebook(emptyToNull(webAddress(request.facebook(), "Facebook link")));
+            business.setFacebook(emptyToNull(WebAddresses.normalize(request.facebook(), "Facebook link")));
         }
         if (request.tiktok() != null) {
-            business.setTiktok(emptyToNull(webAddress(request.tiktok(), "TikTok link")));
+            business.setTiktok(emptyToNull(WebAddresses.normalize(request.tiktok(), "TikTok link")));
         }
         if (request.etsy() != null) {
-            business.setEtsy(emptyToNull(webAddress(request.etsy(), "Etsy link")));
+            business.setEtsy(emptyToNull(WebAddresses.normalize(request.etsy(), "Etsy link")));
         }
         if (request.publicSlug() != null) {
             business.setPublicSlug(emptyToNull(publicSlug(request.publicSlug(), id)));
@@ -218,24 +217,6 @@ public class AuthService {
             throw new ConflictException("That public link is already taken");
         }
         return value;
-    }
-
-    /** A web address; "etsy.com/shop/me" becomes "https://etsy.com/shop/me". Empty clears it. */
-    private static String webAddress(String value, String label) {
-        if (value.isEmpty()) {
-            return value;
-        }
-        String withScheme = value.contains("://") ? value : "https://" + value;
-        try {
-            URI uri = new URI(withScheme);
-            boolean web = "http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme());
-            if (web && uri.getHost() != null && uri.getHost().contains(".")) {
-                return withScheme;
-            }
-        } catch (URISyntaxException ignored) {
-            // falls through to the error below
-        }
-        throw new BadRequestException("Enter a valid web address for " + label.toLowerCase());
     }
 
     @Transactional

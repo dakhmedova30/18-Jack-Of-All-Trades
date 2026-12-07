@@ -181,4 +181,25 @@ class SalesGroupsTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.error.message").value("Each discount or charge can only be applied once"));
         assertThat(stock(item)).isEqualTo(10);
     }
+
+    @Test
+    void aMarketNeedsItsEndOnOrAfterItsStartAndAWebWebsite() throws Exception {
+        Cookie cookie = registerAndLogin();
+        String market = """
+                {"name":"Market","startDate":"2026-10-15","endDate":"%s","website":"%s",
+                 "tableFeeCents":0,"extraExpensesCents":0,"currency":"CAD","status":"PENDING","going":"YES"}
+                """;
+        postJson(cookie, "/api/markets", market.formatted("2026-10-14", ""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("End date can't be before the start date"));
+        postJson(cookie, "/api/markets", market.formatted("2026-10-15", "javascript:alert(1)"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("Enter a valid web address for website"));
+        int id = createdId(postJson(cookie, "/api/markets", market.formatted("2026-10-15", "fair.example.com/2026")));
+        mockMvc.perform(get("/api/markets/" + id).cookie(cookie))
+                .andExpect(jsonPath("$.website").value("https://fair.example.com/2026"));
+        patchJson(cookie, "/api/markets/" + id, market.formatted("2026-10-01", ""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value("End date can't be before the start date"));
+    }
 }

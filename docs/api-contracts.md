@@ -441,11 +441,11 @@ Markets the business applied to or attended. A market's sales are ordinary sales
 | `MarketInput` field | Rules |
 | --- | --- |
 | `name` | Required; ≤ 120 characters, trimmed |
-| `startDate`, `endDate` | Required dates (`2026-11-17`); `endDate` on or after `startDate` |
+| `startDate`, `endDate` | Required dates (`2026-11-17`); `endDate` on or after `startDate`, else `400 End date can't be before the start date` |
 | `location` | Optional; ≤ 200 characters; default `""` |
 | `tableFeeCents`, `extraExpensesCents` | Required; 0–999,999,999 |
 | `currency` | Required; `CAD`, `USD`, `EUR`, `GBP` or `AUD` |
-| `website` | Optional; ≤ 300 characters; blank → `null` |
+| `website` | Optional; ≤ 300 characters; blank → `null`. An http or https address (`fair.example.com` is saved as `https://fair.example.com`); anything else → `400 Enter a valid web address for website` |
 | `status` | Required; `PENDING`, `ACCEPTED`, `WAITLISTED` or `REJECTED` (the application) |
 | `going` | Required; `PENDING`, `YES` or `NO` |
 | `tags` | As for items |
