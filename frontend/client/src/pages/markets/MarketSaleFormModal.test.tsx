@@ -87,7 +87,7 @@ describe('MarketSaleFormModal', () => {
     await user.type(screen.getByLabelText('Tip (CAD)'), '1');
     await waitFor(() => expect(screen.getByText(formatCents(500, 'CAD'))).toBeInTheDocument());
 
-    await user.click(screen.getByLabelText('Free?'));
+    await user.click(screen.getByRole('checkbox', { name: 'Item 1 Free?' }));
     await waitFor(() => expect(screen.getByText(formatCents(100, 'CAD'))).toBeInTheDocument());
 
     await user.click(screen.getByRole('button', { name: /Add item/ }));

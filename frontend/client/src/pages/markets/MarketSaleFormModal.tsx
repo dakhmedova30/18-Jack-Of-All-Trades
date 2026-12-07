@@ -491,7 +491,7 @@ export function MarketSaleFormModal({
                       updateLine(line.key, { isFree: event.target.checked, isTrade: false })
                     }
                   />
-                  Free?
+                  <span className="visually-hidden">Item {index + 1}</span> Free?
                 </label>
                 <label className="item-form__check">
                   <input
@@ -501,7 +501,7 @@ export function MarketSaleFormModal({
                       updateLine(line.key, { isTrade: event.target.checked, isFree: false })
                     }
                   />
-                  Trade?
+                  <span className="visually-hidden">Item {index + 1}</span> Trade?
                 </label>
                 <button
                   type="button"
