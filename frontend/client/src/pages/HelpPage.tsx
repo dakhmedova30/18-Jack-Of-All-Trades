@@ -70,8 +70,9 @@ const TOPICS: Topic[] = [
       <>
         <Link to="/analytics">Analytics</Link> compares revenue, expenses and profit over time, and
         its Inventory, Sales and Expenses pages go deeper into each. Pick the dates with the Start
-        and End fields or the slider; every chart and card covers those dates. Dates are grouped by
-        UTC days.
+        and End fields or the slider; every chart and card covers those dates. Expenses here and on
+        Home include costs from every page: Expenses records, Online Shop, commission and
+        miscellaneous expenses, and each market's fees. Dates are grouped by UTC days.
       </>
     ),
   },
